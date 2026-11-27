@@ -1,13 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'Quản lý nhân viên & Thành viên | Admin')
+@section('title', 'Quản lý nhân viên | Stationery Store')
 @section('page-heading', 'Nhân viên')
 
 @section('content')
     <div class="admin-page-heading">
         <div>
             <span class="admin-eyebrow">HỆ THỐNG & PHÂN QUYỀN</span>
-            <h1>Quản lý nhân viên</h1>
+            <h1>Nhân viên</h1>
             <p>Quản lý tài khoản quản trị viên và nhân viên vận hành cửa hàng.</p>
         </div>
         <a href="{{ route('admin.staff.create') }}" class="btn btn-primary">

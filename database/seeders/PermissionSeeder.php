@@ -164,13 +164,9 @@ class PermissionSeeder extends Seeder
             $staffRole->permissions()->sync($staffPermIds);
         }
 
-        // Customer (Khách): có thể xem báo cáo tổng thể / thảo luận nếu cho phép
+        // Khách hàng không có quyền truy cập chức năng quản trị
         if ($customerRole) {
-            $customerPermCodes = [
-                'view_dashboard',
-            ];
-            $customerPermIds = Permission::whereIn('code', $customerPermCodes)->pluck('id')->toArray();
-            $customerRole->permissions()->sync($customerPermIds);
+            $customerRole->permissions()->sync([]);
         }
     }
 }

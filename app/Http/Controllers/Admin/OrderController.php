@@ -59,10 +59,14 @@ class OrderController extends Controller
             ]);
         }
 
+        $redirectTarget = $request->input('return_to') === 'index'
+            ? back()
+            : redirect()->route('admin.orders.show', $order);
+
         if ($status === 'CANCELLED') {
             $cancelOrder->handle($order, 'Quản trị viên chuyển trạng thái sang Đã hủy', $request->user());
 
-            return redirect()->route('admin.orders.show', $order)->with('status', 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.');
+            return $redirectTarget->with('status', 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.');
         }
 
         if ($status === 'DELIVERED') {
@@ -81,12 +85,12 @@ class OrderController extends Controller
                 ]);
             }
 
-            return redirect()->route('admin.orders.show', $order)->with('status', 'Đơn hàng đã được cập nhật sang trạng thái Đã giao hàng (DELIVERED).');
+            return $redirectTarget->with('status', 'Đơn hàng đã được cập nhật sang trạng thái Đã giao hàng (DELIVERED).');
         }
 
         $order->update(['order_status' => $status]);
 
-        return redirect()->route('admin.orders.show', $order)->with('status', 'Trạng thái đơn hàng đã được cập nhật.');
+        return $redirectTarget->with('status', 'Trạng thái đơn hàng đã được cập nhật.');
     }
 
     /**

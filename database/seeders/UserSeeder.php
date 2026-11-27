@@ -16,17 +16,32 @@ class UserSeeder extends Seeder
             ->where('name', 'ADMIN')
             ->value('id');
 
+        $staffRole = DB::table('roles')
+            ->where('name', 'STAFF')
+            ->value('id');
+
         $customerRole = DB::table('roles')
             ->where('name', 'CUSTOMER')
             ->value('id');
 
-        DB::table('users')->insert([
+        $users = [
             [
                 'role_id' => $adminRole,
                 'full_name' => 'Quản trị viên',
-                'email' => 'admin@stationery.com',
+                'email' => 'admin@vietthinh.vn',
                 'password' => Hash::make('Admin@123'),
                 'phone' => '0900000001',
+                'avatar' => null,
+                'status' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'role_id' => $staffRole,
+                'full_name' => 'Nhân viên bán hàng',
+                'email' => 'staff@vietthinh.vn',
+                'password' => Hash::make('Staff@123'),
+                'phone' => '0900000002',
                 'avatar' => null,
                 'status' => 1,
                 'created_at' => $now,
@@ -37,7 +52,7 @@ class UserSeeder extends Seeder
                 'full_name' => 'Nguyễn Văn An',
                 'email' => 'customer1@gmail.com',
                 'password' => Hash::make('Customer@123'),
-                'phone' => '0900000002',
+                'phone' => '0900000003',
                 'avatar' => null,
                 'status' => 1,
                 'created_at' => $now,
@@ -48,12 +63,19 @@ class UserSeeder extends Seeder
                 'full_name' => 'Trần Thị Bình',
                 'email' => 'customer2@gmail.com',
                 'password' => Hash::make('Customer@123'),
-                'phone' => '0900000003',
+                'phone' => '0900000004',
                 'avatar' => null,
                 'status' => 1,
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
-        ]);
+        ];
+
+        foreach ($users as $user) {
+            DB::table('users')->updateOrInsert(
+                ['email' => $user['email']],
+                $user
+            );
+        }
     }
 }

@@ -185,21 +185,41 @@ class AdminPanelTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $productId]);
     }
 
-    public function test_product_slug_is_generated_from_its_name_and_can_be_overridden(): void
+    public function test_slug_is_hidden_in_admin_forms_and_auto_generated_from_name(): void
     {
         $admin = $this->createAdmin();
         $records = $this->createProductRecord();
         $this->actingAs($admin)
             ->get(route('admin.products.create'))
             ->assertOk()
-            ->assertSee('data-auto-slug-name', false)
-            ->assertSee('data-slug-auto-flag', false);
+            ->assertDontSee('name="slug"', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.categories.create'))
+            ->assertOk()
+            ->assertDontSee('name="slug"', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.brands.create'))
+            ->assertOk()
+            ->assertDontSee('name="slug"', false);
+
+        $this->post(route('admin.categories.store'), [
+            'name' => 'Giấy in văn phòng',
+            'status' => '1',
+        ])->assertRedirectToRoute('admin.categories.index');
+        $this->assertDatabaseHas('categories', ['slug' => 'giay-in-van-phong']);
+
+        $this->post(route('admin.brands.store'), [
+            'name' => 'Thiên Long Group',
+            'status' => '1',
+        ])->assertRedirectToRoute('admin.brands.index');
+        $this->assertDatabaseHas('brands', ['slug' => 'thien-long-group']);
 
         $productDetails = [
             'category_id' => $records['category_id'],
             'brand_id' => $records['brand_id'],
             'name' => 'Bút bi Thiên Long',
-            'slug_is_auto' => '1',
             'status' => '1',
             'variants' => [
                 [
@@ -219,13 +239,6 @@ class AdminPanelTest extends TestCase
         $this->post(route('admin.products.store'), $productDetails)
             ->assertRedirectToRoute('admin.products.index');
         $this->assertDatabaseHas('products', ['slug' => 'but-bi-thien-long-2']);
-
-        $productDetails['slug'] = 'but-bi-yeu-thich';
-        $productDetails['slug_is_auto'] = '0';
-        $productDetails['variants'][0]['sku'] = 'THIEN-LONG-003';
-        $this->post(route('admin.products.store'), $productDetails)
-            ->assertRedirectToRoute('admin.products.index');
-        $this->assertDatabaseHas('products', ['slug' => 'but-bi-yeu-thich']);
     }
 
     public function test_admin_cannot_create_a_product_with_an_incomplete_variant_attribute(): void

@@ -43,11 +43,11 @@ Yêu cầu tài khoản có vai trò `ADMIN` hoặc `STAFF`.
 
 | Module | Chức năng |
 |--------|-----------|
-| Bảng điều khiển | Tổng quan doanh thu, đơn hàng, sản phẩm, cảnh báo tồn kho |
-| Sản phẩm | Thêm, sửa, xóa sản phẩm; biến thể (màu, kích thước); hình ảnh |
+| Dashboard | Tổng quan doanh thu, đơn hàng, sản phẩm, cảnh báo tồn kho |
+| Sản phẩm | Thêm, sửa, xóa an toàn (chưa có đơn/lịch sử kho); biến thể; hình ảnh; tự động tạo slug |
 | Danh mục, thương hiệu, nhà cung cấp | Quản lý danh mục dạng cây, thương hiệu và nhà cung cấp |
-| Kho hàng | Theo dõi tồn kho, nhập và xuất kho |
-| Đơn hàng | Xem chi tiết, cập nhật trạng thái |
+| Tồn kho | Theo dõi tồn kho, nhập và xuất kho |
+| Đơn hàng | Xem chi tiết, duyệt đơn nhanh trên danh sách và cập nhật trạng thái |
 | Khách hàng | Danh sách tài khoản khách hàng |
 | Mã giảm giá | Tạo và quản lý coupon |
 | Đánh giá | Duyệt và quản lý nhận xét |
@@ -186,8 +186,9 @@ Sau khi chạy `php artisan migrate --seed` (chỉ dùng khi phát triển):
 
 | Vai trò | Email | Mật khẩu | Truy cập |
 |---------|-------|----------|----------|
-| Admin | `admin@stationery.com` | `Admin@123` | `/admin` |
-| Khách hàng | `customer1@gmail.com` | `Customer@123` | Cửa hàng |
+| Quản trị viên (`ADMIN`) | `admin@vietthinh.vn` | `Admin@123` | Toàn quyền `/admin` |
+| Nhân viên (`STAFF`) | `staff@vietthinh.vn` | `Staff@123` | `/admin` (theo quyền được cấp) |
+| Khách hàng (`CUSTOMER`) | `customer1@gmail.com` | `Customer@123` | Cửa hàng |
 
 > Chỉ dùng cho môi trường phát triển. Đổi hoặc xóa các tài khoản này trước khi triển khai.
 

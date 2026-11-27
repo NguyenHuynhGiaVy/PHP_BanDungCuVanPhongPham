@@ -4,7 +4,7 @@
 @section('page-heading', 'Đơn hàng')
 
 @section('content')
-    <div class="admin-page-heading"><div><span class="admin-eyebrow">VẬN HÀNH</span><h1>Đơn hàng</h1><p>Theo dõi giao dịch và trạng thái xử lý.</p></div></div>
+    <div class="admin-page-heading"><div><span class="admin-eyebrow">ĐƠN HÀNG & KHÁCH HÀNG</span><h1>Đơn hàng</h1><p>Theo dõi giao dịch và trạng thái xử lý.</p></div></div>
     <div class="admin-panel">
         <div class="admin-panel-heading">
             <div><h2>Danh sách đơn hàng</h2><p>{{ $orders->total() }} đơn hàng</p></div>
@@ -41,7 +41,32 @@
                                 };
                             @endphp
                             <td><span class="badge {{ $orderStatusMeta[1] }}">{{ $orderStatusMeta[0] }}</span></td>
-                            <td class="text-center"><a class="btn btn-outline-primary btn-sm admin-icon-button" href="{{ route('admin.orders.show', $order) }}" title="Xem chi tiết đơn hàng" aria-label="Xem chi tiết đơn hàng"><i class="bi bi-eye"></i></a></td>
+                            <td class="text-center">
+                                <div class="admin-row-actions justify-content-center">
+                                    @if ($order->order_status === 'PENDING' && ($order->payment_status === 'PAID' || $order->payment_method === 'COD'))
+                                        <form action="{{ route('admin.orders.status.update', $order) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="order_status" value="PROCESSING">
+                                            <input type="hidden" name="return_to" value="index">
+                                            <button class="btn btn-outline-success btn-sm" type="submit" title="Xác nhận đơn hàng">
+                                                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Xác nhận
+                                            </button>
+                                        </form>
+                                    @elseif ($order->order_status === 'PROCESSING')
+                                        <form action="{{ route('admin.orders.status.update', $order) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="order_status" value="SHIPPED">
+                                            <input type="hidden" name="return_to" value="index">
+                                            <button class="btn btn-outline-primary btn-sm" type="submit" title="Chuyển sang đang giao">
+                                                <i class="bi bi-truck me-1" aria-hidden="true"></i>Giao hàng
+                                            </button>
+                                        </form>
+                                    @endif
+                                    <a class="btn btn-outline-primary btn-sm admin-icon-button" href="{{ route('admin.orders.show', $order) }}" title="Xem chi tiết đơn hàng" aria-label="Xem chi tiết đơn hàng"><i class="bi bi-eye"></i></a>
+                                </div>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="7"><div class="admin-empty-note">Chưa có đơn hàng phù hợp.</div></td></tr>

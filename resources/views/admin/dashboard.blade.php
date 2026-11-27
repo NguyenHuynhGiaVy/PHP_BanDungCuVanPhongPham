@@ -6,7 +6,7 @@
 @section('content')
     <div class="admin-page-heading">
         <div>
-            <span class="admin-eyebrow">TỔNG QUAN CỬA HÀNG</span>
+            <span class="admin-eyebrow">TỔNG QUAN</span>
             <h1>Dashboard</h1>
             <p>Số liệu được tổng hợp trực tiếp từ dữ liệu cửa hàng.</p>
         </div>
@@ -17,21 +17,31 @@
 
     <div class="row row-cols-2 row-cols-lg-3 row-cols-xl-5 g-3 mb-4">
         @foreach ([
-            ['Sản phẩm', $statistics['products'], 'bi-box-seam', 'blue', route('admin.products.index'), false],
-            ['Danh mục', $statistics['categories'], 'bi-collection', 'orange', route('admin.categories.index'), false],
-            ['Thương hiệu', $statistics['brands'], 'bi-award', 'green', route('admin.brands.index'), false],
-            ['Đơn hàng', $statistics['orders'], 'bi-receipt', 'purple', route('admin.orders.index'), false],
-            ['Doanh thu đã thanh toán', $statistics['revenue'], 'bi-currency-exchange', 'green', route('admin.orders.index'), true],
-        ] as [$label, $value, $icon, $color, $url, $isCurrency])
+            ['Sản phẩm', $statistics['products'], 'bi-box-seam', 'blue', route('admin.products.index'), false, 'manage_products'],
+            ['Danh mục', $statistics['categories'], 'bi-collection', 'orange', route('admin.categories.index'), false, 'manage_categories'],
+            ['Thương hiệu', $statistics['brands'], 'bi-award', 'green', route('admin.brands.index'), false, 'manage_categories'],
+            ['Đơn hàng', $statistics['orders'], 'bi-receipt', 'purple', route('admin.orders.index'), false, 'manage_orders'],
+            ['Doanh thu đã thanh toán', $statistics['revenue'], 'bi-currency-exchange', 'green', route('admin.orders.index'), true, 'manage_orders'],
+        ] as [$label, $value, $icon, $color, $url, $isCurrency, $requiredPermission])
             <div class="col">
-                <a class="admin-stat-card" href="{{ $url }}">
-                    <span class="admin-stat-icon admin-stat-{{ $color }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
-                    <span class="admin-stat-copy">
-                        <small>{{ $label }}</small>
-                        <strong>{{ $isCurrency ? number_format((float) $value, 0, ',', '.').' ₫' : number_format($value) }}</strong>
-                    </span>
-                    <i class="bi bi-arrow-up-right admin-stat-arrow" aria-hidden="true"></i>
-                </a>
+                @if (auth()->user()->hasPermission($requiredPermission))
+                    <a class="admin-stat-card" href="{{ $url }}">
+                        <span class="admin-stat-icon admin-stat-{{ $color }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
+                        <span class="admin-stat-copy">
+                            <small>{{ $label }}</small>
+                            <strong>{{ $isCurrency ? number_format((float) $value, 0, ',', '.').' ₫' : number_format($value) }}</strong>
+                        </span>
+                        <i class="bi bi-arrow-up-right admin-stat-arrow" aria-hidden="true"></i>
+                    </a>
+                @else
+                    <div class="admin-stat-card">
+                        <span class="admin-stat-icon admin-stat-{{ $color }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
+                        <span class="admin-stat-copy">
+                            <small>{{ $label }}</small>
+                            <strong>{{ $isCurrency ? number_format((float) $value, 0, ',', '.').' ₫' : number_format($value) }}</strong>
+                        </span>
+                    </div>
+                @endif
             </div>
         @endforeach
     </div>
@@ -78,7 +88,9 @@
                         <h2>Đơn hàng gần đây</h2>
                         <p>Các đơn hàng mới nhất trong hệ thống</p>
                     </div>
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.orders.index') }}">Tất cả đơn hàng</a>
+                    @if (auth()->user()->hasPermission('manage_orders'))
+                        <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.orders.index') }}">Tất cả đơn hàng</a>
+                    @endif
                 </div>
                 <div class="table-responsive">
                     <table class="table admin-table align-middle mb-0">
@@ -109,7 +121,9 @@
                         <h2>Cần chú ý</h2>
                         <p>Dữ liệu tồn kho hiện tại</p>
                     </div>
-                    <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.inventory.index') }}">Tồn kho</a>
+                    @if (auth()->user()->hasPermission('manage_inventory'))
+                        <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.inventory.index') }}">Tồn kho</a>
+                    @endif
                 </div>
                 @forelse ($lowStock as $inventory)
                     <div class="admin-stock-row">
@@ -129,7 +143,9 @@
                 <div class="admin-review-notice">
                     <i class="bi bi-chat-square-text" aria-hidden="true"></i>
                     <span><strong>{{ number_format($statistics['pendingReviews']) }}</strong> đánh giá đang chờ duyệt</span>
-                    <a href="{{ route('admin.reviews.index') }}">Xem</a>
+                    @if (auth()->user()->hasPermission('manage_reviews'))
+                        <a href="{{ route('admin.reviews.index') }}">Xem</a>
+                    @endif
                 </div>
             </div>
         </aside>

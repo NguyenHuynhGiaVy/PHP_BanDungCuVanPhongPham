@@ -6,7 +6,7 @@
 @section('page-heading', 'Mã giảm giá')
 
 @section('content')
-    <div class="admin-page-heading"><div><span class="admin-eyebrow">CHƯƠNG TRÌNH ƯU ĐÃI</span><h1>{{ $isEditing ? 'Sửa mã giảm giá' : 'Tạo mã giảm giá' }}</h1><p>Lượt sử dụng không bị thay đổi khi lưu cấu hình.</p></div><a class="btn btn-outline-secondary admin-icon-button" href="{{ route('admin.coupons.index') }}" title="Quay lại danh sách" aria-label="Quay lại danh sách"><i class="bi bi-arrow-left"></i></a></div>
+    <div class="admin-page-heading"><div><span class="admin-eyebrow">ĐƠN HÀNG & KHÁCH HÀNG</span><h1>{{ $isEditing ? 'Sửa mã giảm giá' : 'Tạo mã giảm giá' }}</h1><p>Lượt sử dụng không bị thay đổi khi lưu cấu hình.</p></div><a class="btn btn-outline-secondary admin-icon-button" href="{{ route('admin.coupons.index') }}" title="Quay lại danh sách" aria-label="Quay lại danh sách"><i class="bi bi-arrow-left"></i></a></div>
     <section class="admin-panel admin-form-panel">
         <form action="{{ $isEditing ? route('admin.coupons.update', $coupon) : route('admin.coupons.store') }}" method="POST">
             @csrf

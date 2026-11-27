@@ -17,7 +17,7 @@
 
 @section('content')
     <div class="admin-page-heading">
-        <div><span class="admin-eyebrow">BIẾN THỂ SẢN PHẨM</span><h1>{{ $isEditing ? 'Sửa biến thể' : 'Thêm biến thể' }}</h1><p>{{ $product->name }}</p></div>
+        <div><span class="admin-eyebrow">DANH MỤC & SẢN PHẨM</span><h1>{{ $isEditing ? 'Sửa biến thể' : 'Thêm biến thể' }}</h1><p>{{ $product->name }}</p></div>
         <a class="btn btn-outline-secondary admin-icon-button" href="{{ route('admin.products.edit', $product) }}" title="Quay lại sản phẩm" aria-label="Quay lại sản phẩm"><i class="bi bi-arrow-left"></i></a>
     </div>
     <section class="admin-panel admin-form-panel">

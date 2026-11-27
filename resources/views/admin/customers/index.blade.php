@@ -4,7 +4,7 @@
 @section('page-heading', 'Khách hàng')
 
 @section('content')
-    <div class="admin-page-heading"><div><span class="admin-eyebrow">QUẢN LÝ TÀI KHOẢN</span><h1>Khách hàng</h1><p>Tài khoản có lịch sử mua hàng được giữ nguyên, không xóa cứng.</p></div></div>
+    <div class="admin-page-heading"><div><span class="admin-eyebrow">ĐƠN HÀNG & KHÁCH HÀNG</span><h1>Khách hàng</h1><p>Tài khoản có lịch sử mua hàng được giữ nguyên, không xóa cứng.</p></div></div>
     <div class="admin-panel">
         <div class="admin-panel-heading">
             <div><h2>Danh sách khách hàng</h2><p>{{ $customers->total() }} khách hàng</p></div>

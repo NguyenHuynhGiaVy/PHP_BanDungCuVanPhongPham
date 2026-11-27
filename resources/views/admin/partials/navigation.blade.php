@@ -75,13 +75,13 @@
         <nav class="admin-nav" aria-label="Điều hướng hệ thống">
             @if (auth()->user()->hasPermission('manage_staff'))
                 <a class="{{ request()->routeIs('admin.staff.*') ? 'active' : '' }}" href="{{ route('admin.staff.index') }}">
-                    <i class="bi bi-person-badge" aria-hidden="true"></i>Quản lý nhân viên
+                    <i class="bi bi-person-badge" aria-hidden="true"></i>Nhân viên
                 </a>
             @endif
 
             @if (auth()->user()->hasPermission('manage_permissions'))
                 <a class="{{ request()->routeIs('admin.permissions.*') ? 'active' : '' }}" href="{{ route('admin.permissions.index') }}">
-                    <i class="bi bi-shield-lock" aria-hidden="true"></i>Phân quyền sử dụng
+                    <i class="bi bi-shield-lock" aria-hidden="true"></i>Phân quyền
                 </a>
             @endif
         </nav>

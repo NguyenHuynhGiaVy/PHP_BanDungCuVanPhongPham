@@ -33,7 +33,11 @@ class ProductController extends Controller
         return view('admin.products.index', [
             'products' => Product::query()
                 ->with(['category:id,name', 'brand:id,name', 'images:id,product_id,image_url,is_primary'])
-                ->withCount(['variants', 'reviews', 'wishlists'])
+                ->withCount([
+                    'reviews',
+                    'variants as order_items_count' => static fn (Builder $query): Builder => $query->whereHas('orderItems'),
+                    'variants as inventory_transactions_count' => static fn (Builder $query): Builder => $query->whereHas('inventoryTransactions'),
+                ])
                 ->when($filters['q'] ?? null, static fn (Builder $query, string $term): Builder => $query
                     ->where(static fn (Builder $productQuery): Builder => $productQuery
                         ->where('name', 'like', '%'.$term.'%')
@@ -139,13 +143,34 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        if ($product->variants()->exists() || $product->reviews()->exists() || $product->wishlists()->exists()) {
+        $hasOrderHistory = $product->variants()->whereHas('orderItems')->exists();
+        $hasInventoryHistory = $product->variants()->whereHas('inventoryTransactions')->exists();
+
+        if ($hasOrderHistory || $hasInventoryHistory || $product->reviews()->exists()) {
             return back()->withErrors([
-                'product' => 'Sản phẩm đã có biến thể, đánh giá hoặc yêu thích. Hãy ẩn sản phẩm để lưu dữ liệu liên quan.',
+                'product' => 'Sản phẩm đã phát sinh đơn hàng, giao dịch tồn kho hoặc đánh giá. Hãy ẩn sản phẩm để lưu dữ liệu liên quan.',
             ]);
         }
 
-        $product->delete();
+        DB::transaction(function () use ($product): void {
+            $product->load(['images', 'variants']);
+
+            foreach ($product->images as $image) {
+                $this->cloudinaryStorage->delete($image->image_url);
+            }
+
+            $product->images()->delete();
+            $product->wishlists()->delete();
+
+            foreach ($product->variants as $variant) {
+                $variant->cartItems()->delete();
+                $variant->supplierProducts()->delete();
+                $variant->inventory()->delete();
+                $variant->delete();
+            }
+
+            $product->delete();
+        });
 
         return redirect()->route('admin.products.index')->with('status', 'Sản phẩm đã được xóa.');
     }

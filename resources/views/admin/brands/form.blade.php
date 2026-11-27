@@ -21,9 +21,11 @@
                     @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-12 col-md-6">
-                    <label class="form-label" for="brand-slug">Slug</label>
-                    <input class="form-control @error('slug') is-invalid @enderror" id="brand-slug" name="slug" value="{{ old('slug', $brand->slug) }}" maxlength="180" required>
-                    @error('slug')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <label class="form-label" for="brand-status">Trạng thái</label>
+                    <select class="form-select" id="brand-status" name="status" required>
+                        <option value="1" @selected((string) old('status', $brand->status) === '1')>Đang hoạt động</option>
+                        <option value="0" @selected((string) old('status', $brand->status) === '0')>Đã ẩn</option>
+                    </select>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="brand-logo">Logo thương hiệu</label>
@@ -35,13 +37,6 @@
                     <input class="form-control @error('logo') is-invalid @enderror" id="brand-logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
                     @error('logo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text">Nhập đường dẫn ảnh trong thư mục public.</div>
-                </div>
-                <div class="col-12 col-md-6">
-                    <label class="form-label" for="brand-status">Trạng thái</label>
-                    <select class="form-select" id="brand-status" name="status" required>
-                        <option value="1" @selected((string) old('status', $brand->status) === '1')>Đang hoạt động</option>
-                        <option value="0" @selected((string) old('status', $brand->status) === '0')>Đã ẩn</option>
-                    </select>
                 </div>
                 <div class="col-12 d-flex justify-content-end pt-3 border-top"><button class="btn btn-primary admin-save-button" type="submit"><i class="bi bi-check2-circle me-1"></i>{{ $isEditing ? 'Lưu thay đổi' : 'Tạo thương hiệu' }}</button></div>
             </div>

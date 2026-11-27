@@ -18,7 +18,7 @@ class PermissionController extends Controller
             ->get();
 
         $roles = Role::query()
-            ->whereIn('name', ['ADMIN', 'STAFF', 'CUSTOMER'])
+            ->whereIn('name', ['ADMIN', 'STAFF'])
             ->with('permissions:id')
             ->get()
             ->keyBy('name');
@@ -28,7 +28,6 @@ class PermissionController extends Controller
             'roles' => $roles,
             'adminRole' => $roles->get('ADMIN'),
             'staffRole' => $roles->get('STAFF'),
-            'customerRole' => $roles->get('CUSTOMER'),
         ]);
     }
 
@@ -43,15 +42,18 @@ class PermissionController extends Controller
             if ($role->name === 'ADMIN') {
                 // Quản trị viên luôn luôn sở hữu tất cả các quyền
                 $role->permissions()->sync($allPermissionIds);
-            } else {
+            } elseif ($role->name === 'STAFF') {
                 $permissionIds = isset($matrix[$role->id]) && is_array($matrix[$role->id])
                     ? array_map('intval', array_keys($matrix[$role->id]))
                     : [];
 
                 $role->permissions()->sync($permissionIds);
+            } else {
+                // Khách hàng không có quyền truy cập chức năng quản trị
+                $role->permissions()->sync([]);
             }
         }
 
-        return back()->with('status', 'Đã lưu cấu hình ma trận phân quyền sử dụng thành công!');
+        return back()->with('status', 'Đã lưu cấu hình phân quyền cho nhân viên thành công!');
     }
 }

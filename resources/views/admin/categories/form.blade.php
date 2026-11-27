@@ -19,15 +19,10 @@
             @csrf
             @if ($isEditing) @method('PUT') @endif
             <div class="row g-3">
-                <div class="col-12 col-md-6">
+                <div class="col-12">
                     <label class="form-label" for="category-name">Tên danh mục</label>
                     <input class="form-control @error('name') is-invalid @enderror" id="category-name" name="name" value="{{ old('name', $category->name) }}" maxlength="150" required>
                     @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-                <div class="col-12 col-md-6">
-                    <label class="form-label" for="category-slug">Slug</label>
-                    <input class="form-control @error('slug') is-invalid @enderror" id="category-slug" name="slug" value="{{ old('slug', $category->slug) }}" maxlength="180" required>
-                    @error('slug')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="category-parent">Danh mục cha</label>

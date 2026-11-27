@@ -11,7 +11,15 @@ class SaveProductRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        if ($this->route('product') instanceof Product || $this->input('slug_is_auto', '1') !== '1') {
+        $product = $this->route('product');
+
+        if ($this->filled('slug') && ($product instanceof Product || $this->input('slug_is_auto', '0') !== '1')) {
+            return;
+        }
+
+        if ($product instanceof Product && ! $this->filled('slug') && is_string($product->slug) && $product->slug !== '') {
+            $this->merge(['slug' => $product->slug]);
+
             return;
         }
 
@@ -22,10 +30,18 @@ class SaveProductRequest extends FormRequest
         }
 
         $baseSlug = Str::slug($name);
+
+        if ($baseSlug === '') {
+            $baseSlug = 'product-'.Str::lower(Str::random(6));
+        }
+
         $slug = $baseSlug;
         $suffix = 2;
 
-        while ($slug !== '' && Product::query()->where('slug', $slug)->exists()) {
+        while (Product::query()
+            ->where('slug', $slug)
+            ->when($product instanceof Product, static fn ($query) => $query->whereKeyNot($product->id))
+            ->exists()) {
             $slug = $baseSlug.'-'.$suffix;
             $suffix++;
         }

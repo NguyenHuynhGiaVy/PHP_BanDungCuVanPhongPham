@@ -47,7 +47,7 @@
                             <td class="text-center">
                                 <div class="admin-row-actions justify-content-center">
                                     <a class="btn btn-outline-primary btn-sm admin-icon-button" href="{{ route('admin.products.edit', $product) }}" title="Sửa sản phẩm" aria-label="Sửa sản phẩm"><i class="bi bi-pencil-square"></i></a>
-                                    @if ($product->variants_count === 0 && $product->reviews_count === 0 && $product->wishlists_count === 0)
+                                    @if ($product->order_items_count === 0 && $product->inventory_transactions_count === 0 && $product->reviews_count === 0)
                                         <form id="delete-product-{{ $product->id }}" action="{{ route('admin.products.destroy', $product) }}" method="POST">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-outline-danger btn-sm admin-icon-button" type="button" data-bs-toggle="modal" data-bs-target="#admin-confirm-modal" data-admin-form="delete-product-{{ $product->id }}" data-admin-message="Xóa sản phẩm {{ $product->name }}?" title="Xóa sản phẩm" aria-label="Xóa sản phẩm"><i class="bi bi-trash3"></i></button>

@@ -4,7 +4,7 @@
 @section('page-heading', 'Đánh giá')
 
 @section('content')
-    <div class="admin-page-heading"><div><span class="admin-eyebrow">PHẢN HỒI KHÁCH HÀNG</span><h1>Đánh giá</h1><p>Ẩn hoặc duyệt đánh giá; nội dung lịch sử được giữ lại.</p></div></div>
+    <div class="admin-page-heading"><div><span class="admin-eyebrow">ĐƠN HÀNG & KHÁCH HÀNG</span><h1>Đánh giá</h1><p>Ẩn hoặc duyệt đánh giá; nội dung lịch sử được giữ lại.</p></div></div>
     <div class="admin-panel">
         <div class="admin-panel-heading">
             <div><h2>Danh sách đánh giá</h2><p>{{ $reviews->total() }} đánh giá</p></div>

@@ -45,19 +45,10 @@
             <div class="admin-form-section">
                 <h2>Thông tin sản phẩm</h2>
                 <div class="row g-3">
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label" for="product-name">Tên sản phẩm</label>
-                        <input class="form-control @error('name') is-invalid @enderror" id="product-name" name="name" value="{{ old('name', $product->name) }}" maxlength="200" data-product-name @if (! $isEditing) data-auto-slug-name @endif required>
+                        <input class="form-control @error('name') is-invalid @enderror" id="product-name" name="name" value="{{ old('name', $product->name) }}" maxlength="200" data-product-name required>
                         @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label" for="product-slug">Slug</label>
-                        <input class="form-control @error('slug') is-invalid @enderror" id="product-slug" name="slug" value="{{ old('slug', $product->slug) }}" maxlength="220" @if (! $isEditing) data-auto-slug-output @endif required>
-                        @unless ($isEditing)
-                            <input type="hidden" name="slug_is_auto" value="{{ old('slug_is_auto', '1') }}" data-slug-auto-flag>
-                            <div class="form-text">Slug tự tạo theo tên sản phẩm; chỉnh sửa ô này để dùng slug riêng.</div>
-                        @endunless
-                        @error('slug')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label" for="product-category">Danh mục</label>
@@ -126,7 +117,9 @@
                             <input class="form-control @error('compare_price') is-invalid @enderror" id="product-compare-price" name="compare_price" type="number" min="0" step="0.01" value="{{ old('compare_price', $primaryVariant->compare_price) }}">
                             @error('compare_price')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-12"><a href="{{ route('admin.inventory.index') }}">Chỉnh sửa số lượng tại mục Tồn kho.</a></div>
+                        @if (auth()->user()->hasPermission('manage_inventory'))
+                            <div class="col-12"><a href="{{ route('admin.inventory.index') }}">Chỉnh sửa số lượng tại mục Tồn kho.</a></div>
+                        @endif
                     </div>
                 @else
                     <div class="admin-panel-heading">
@@ -218,7 +211,9 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="form-text mt-2 mb-0">Điều chỉnh số lượng tại mục <a href="{{ route('admin.inventory.index') }}">Tồn kho</a>; mọi thay đổi đều có sổ giao dịch.</p>
+                    @if (auth()->user()->hasPermission('manage_inventory'))
+                        <p class="form-text mt-2 mb-0">Điều chỉnh số lượng tại mục <a href="{{ route('admin.inventory.index') }}">Tồn kho</a>; mọi thay đổi đều có sổ giao dịch.</p>
+                    @endif
                 </div>
             @endif
 

@@ -1,22 +1,17 @@
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
-const productNameForSlug = document.querySelector('[data-auto-slug-name]');
-const productSlug = document.querySelector('[data-auto-slug-output]');
-const slugAutoFlag = document.querySelector('[data-slug-auto-flag]');
-
-if (productNameForSlug instanceof HTMLInputElement && productSlug instanceof HTMLInputElement && slugAutoFlag instanceof HTMLInputElement) {
-    let isSlugAutomatic = slugAutoFlag.value === '1';
-    const slugify = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-
-    if (isSlugAutomatic && productSlug.value === '') productSlug.value = slugify(productNameForSlug.value);
-    productNameForSlug.addEventListener('input', () => { if (isSlugAutomatic) productSlug.value = slugify(productNameForSlug.value); });
-    productSlug.addEventListener('input', () => {
-        if (productSlug.value.trim() === '') {
-            isSlugAutomatic = true; slugAutoFlag.value = '1'; productSlug.value = slugify(productNameForSlug.value); return;
-        }
-        isSlugAutomatic = false; slugAutoFlag.value = '0';
-    });
-}
+document.querySelectorAll('.admin-stock-adjust-form').forEach((form) => {
+    const typeSelect = form.querySelector('[data-inventory-type]');
+    const supplierSelect = form.querySelector('[data-inventory-supplier]');
+    if (!(typeSelect instanceof HTMLSelectElement) || !(supplierSelect instanceof HTMLSelectElement)) return;
+    const syncSupplierState = () => {
+        const isImport = typeSelect.value === 'IMPORT';
+        supplierSelect.disabled = !isImport;
+        if (!isImport) supplierSelect.value = '';
+    };
+    typeSelect.addEventListener('change', syncSupplierState);
+    syncSupplierState();
+});
 
 document.querySelectorAll('[data-product-filter-form]').forEach((form) => {
     form.addEventListener('submit', () => {

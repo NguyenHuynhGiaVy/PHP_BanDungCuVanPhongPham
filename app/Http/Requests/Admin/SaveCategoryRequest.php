@@ -4,11 +4,51 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveCategoryRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('slug')) {
+            return;
+        }
+
+        $category = $this->route('category');
+
+        if ($category instanceof Category && is_string($category->slug) && $category->slug !== '') {
+            $this->merge(['slug' => $category->slug]);
+
+            return;
+        }
+
+        $name = $this->input('name');
+
+        if (! is_string($name) || trim($name) === '') {
+            return;
+        }
+
+        $baseSlug = Str::slug($name);
+
+        if ($baseSlug === '') {
+            $baseSlug = 'category-'.Str::lower(Str::random(6));
+        }
+
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while (Category::query()
+            ->where('slug', $slug)
+            ->when($category instanceof Category, static fn ($query) => $query->whereKeyNot($category->id))
+            ->exists()) {
+            $slug = $baseSlug.'-'.$suffix;
+            $suffix++;
+        }
+
+        $this->merge(['slug' => $slug]);
+    }
     public function authorize(): bool
     {
         return $this->user()?->hasPermission('manage_categories') ?? false;

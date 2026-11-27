@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="admin-page-heading">
-        <div><span class="admin-eyebrow">CHƯƠNG TRÌNH ƯU ĐÃI</span><h1>Mã giảm giá</h1><p>Lượt sử dụng đã ghi nhận không thể chỉnh sửa thủ công.</p></div>
+        <div><span class="admin-eyebrow">ĐƠN HÀNG & KHÁCH HÀNG</span><h1>Mã giảm giá</h1><p>Lượt sử dụng đã ghi nhận không thể chỉnh sửa thủ công.</p></div>
         <a class="btn btn-primary" href="{{ route('admin.coupons.create') }}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tạo mã</a>
     </div>
     <div class="admin-panel">

@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="admin-page-heading">
-        <div><span class="admin-eyebrow">VẬN HÀNH</span><h1>Tồn kho</h1><p>Mọi điều chỉnh đều được ghi vào sổ giao dịch.</p></div>
+        <div><span class="admin-eyebrow">DANH MỤC & SẢN PHẨM</span><h1>Tồn kho</h1><p>Mọi điều chỉnh đều được ghi vào sổ giao dịch.</p></div>
     </div>
     <div class="admin-panel mb-4">
         <div class="admin-panel-heading">
@@ -29,12 +29,12 @@
                             <td>
                                 <form action="{{ route('admin.inventory.adjust', $inventory) }}" method="POST" class="admin-stock-adjust-form">
                                     @csrf
-                                    <select class="form-select form-select-sm" name="transaction_type" aria-label="Loại giao dịch" required>
+                                    <select class="form-select form-select-sm" name="transaction_type" aria-label="Loại giao dịch" data-inventory-type required>
                                         <option value="IMPORT">Nhập kho</option>
                                         <option value="EXPORT">Xuất kho</option>
                                     </select>
                                     <input class="form-control form-control-sm" name="quantity" type="number" min="1" max="4294967295" placeholder="Số lượng" aria-label="Số lượng" required>
-                                    <select class="form-select form-select-sm" name="supplier_id" aria-label="Nhà cung cấp (khi nhập)">
+                                    <select class="form-select form-select-sm" name="supplier_id" aria-label="Nhà cung cấp (khi nhập)" data-inventory-supplier>
                                         <option value="">Không chọn nhà cung cấp</option>
                                         @foreach ($suppliers as $supplier)
                                             <option value="{{ $supplier->id }}">{{ $supplier->name }}</option>
@@ -45,7 +45,10 @@
                                         <i class="bi bi-check2-circle me-1"></i>Ghi nhận
                                     </button>
                                 </form>
+                                @error('transaction_type')<small class="d-block text-danger mt-1">{{ $message }}</small>@enderror
                                 @error('quantity')<small class="d-block text-danger mt-1">{{ $message }}</small>@enderror
+                                @error('supplier_id')<small class="d-block text-danger mt-1">{{ $message }}</small>@enderror
+                                @error('note')<small class="d-block text-danger mt-1">{{ $message }}</small>@enderror
                             </td>
                         </tr>
                     @empty
@@ -66,7 +69,7 @@
                         <tr>
                             <td>{{ $transaction->created_at->format('d/m/Y H:i') }}</td>
                             <td>{{ $transaction->variant->product->name }}<small class="d-block text-secondary">{{ $transaction->variant->sku }}</small></td>
-                            <td><span class="badge {{ $transaction->transaction_type === 'IMPORT' ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $transaction->transaction_type }}</span></td>
+                            <td><span class="badge {{ $transaction->transaction_type === 'IMPORT' ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $transaction->transaction_type === 'IMPORT' ? 'Nhập kho' : 'Xuất kho' }}</span></td>
                             <td>{{ number_format($transaction->quantity) }}</td>
                             <td>{{ $transaction->supplier?->name ?? '—' }}</td>
                             <td>{{ $transaction->note ?: '—' }}</td>

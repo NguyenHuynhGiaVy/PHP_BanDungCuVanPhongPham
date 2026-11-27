@@ -240,6 +240,119 @@ class OrderCancellationAndPermissionTest extends TestCase
         $response->assertForbidden();
     }
 
+    public function test_permissions_matrix_only_manages_staff_and_hides_customer_role(): void
+    {
+        $admin = $this->createAdminUser();
+        $staffRole = Role::firstOrCreate(['name' => 'STAFF'], ['description' => 'Nhân viên']);
+        $customerRole = Role::firstOrCreate(['name' => 'CUSTOMER'], ['description' => 'Khách hàng']);
+        $inventoryPerm = Permission::firstOrCreate(
+            ['code' => 'manage_inventory'],
+            ['name' => 'Quản lý tồn kho', 'group' => 'Test', 'sort_order' => 1]
+        );
+        $customerRole->permissions()->sync([$inventoryPerm->id]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.permissions.index'))
+            ->assertOk()
+            ->assertDontSee('matrix['.$customerRole->id.']', false)
+            ->assertSee('Nhân viên');
+
+        $this->actingAs($admin)
+            ->post(route('admin.permissions.update'), [
+                'matrix' => [
+                    $staffRole->id => [$inventoryPerm->id => '1'],
+                    $customerRole->id => [$inventoryPerm->id => '1'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertTrue($staffRole->fresh()->permissions->contains('id', $inventoryPerm->id));
+        $this->assertCount(0, $customerRole->fresh()->permissions);
+    }
+
+    public function test_restricted_staff_hides_unauthorized_navigation_and_blocks_direct_access(): void
+    {
+        $staff = $this->createStaffUser(['view_dashboard']);
+
+        $this->actingAs($staff)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee(route('admin.inventory.index'))
+            ->assertDontSee(route('admin.orders.index'))
+            ->assertDontSee(route('admin.permissions.index'));
+
+        $this->actingAs($staff)
+            ->get(route('admin.inventory.index'))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_delete_product_without_orders_or_inventory_history_but_cannot_delete_ordered_product(): void
+    {
+        $admin = $this->createAdminUser();
+        $records = $this->createProductRecord('sp-xoa-duoc-'.uniqid());
+        $variantId = $this->createVariantRecord($records['product_id'], 'SKU-DEL-'.uniqid(), 25000);
+        $this->createInventoryRecord($variantId, 0, 0);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertSee('delete-product-'.$records['product_id']);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.products.destroy', $records['product_id']))
+            ->assertRedirect(route('admin.products.index'));
+
+        $this->assertDatabaseMissing('products', ['id' => $records['product_id']]);
+        $this->assertDatabaseMissing('product_variants', ['id' => $variantId]);
+        $this->assertDatabaseMissing('inventory', ['variant_id' => $variantId]);
+
+        $customer = $this->createCustomer('ordered-product@test.com');
+        [, $orderedVariant] = $this->createSampleOrder($customer, 'PENDING', 1);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertDontSee('delete-product-'.$orderedVariant->product_id);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.products.destroy', $orderedVariant->product_id))
+            ->assertSessionHasErrors('product');
+
+        $this->assertDatabaseHas('products', ['id' => $orderedVariant->product_id]);
+    }
+
+    public function test_admin_can_quick_approve_and_ship_order_from_orders_index(): void
+    {
+        $admin = $this->createAdminUser();
+        $customer = $this->createCustomer('quick-approve@test.com');
+        [$order] = $this->createSampleOrder($customer, 'PENDING', 1);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee('Xác nhận');
+
+        $this->actingAs($admin)
+            ->from(route('admin.orders.index'))
+            ->patch(route('admin.orders.status.update', $order), [
+                'order_status' => 'PROCESSING',
+                'return_to' => 'index',
+            ])
+            ->assertRedirect(route('admin.orders.index'));
+
+        $this->assertEquals('PROCESSING', $order->fresh()->order_status);
+
+        $this->actingAs($admin)
+            ->from(route('admin.orders.index'))
+            ->patch(route('admin.orders.status.update', $order), [
+                'order_status' => 'SHIPPED',
+                'return_to' => 'index',
+            ])
+            ->assertRedirect(route('admin.orders.index'));
+
+        $this->assertEquals('SHIPPED', $order->fresh()->order_status);
+    }
+
     public function test_contact_form_saves_to_database_and_returns_success(): void
     {
         $data = [

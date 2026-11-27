@@ -1,13 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', ($isEdit ? 'Chỉnh sửa nhân viên' : 'Thêm nhân viên mới') . ' | Admin')
+@section('title', ($isEdit ? 'Sửa nhân viên' : 'Thêm nhân viên') . ' | Stationery Store')
 @section('page-heading', 'Nhân viên')
 
 @section('content')
     <div class="admin-page-heading">
         <div>
             <span class="admin-eyebrow">HỆ THỐNG & PHÂN QUYỀN</span>
-            <h1>{{ $isEdit ? 'Chỉnh sửa nhân viên' : 'Thêm nhân viên' }}</h1>
+            <h1>{{ $isEdit ? 'Sửa nhân viên' : 'Thêm nhân viên' }}</h1>
             <p>Cung cấp tài khoản truy cập vào khu vực quản trị cửa hàng.</p>
         </div>
         <a href="{{ route('admin.staff.index') }}" class="btn btn-outline-secondary admin-icon-button" title="Quay lại danh sách" aria-label="Quay lại danh sách">
