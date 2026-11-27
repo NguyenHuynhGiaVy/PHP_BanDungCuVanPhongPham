@@ -43,24 +43,14 @@
                             <td><span class="badge {{ $orderStatusMeta[1] }}">{{ $orderStatusMeta[0] }}</span></td>
                             <td class="text-center">
                                 <div class="admin-row-actions justify-content-center">
-                                    @if ($order->order_status === 'PENDING' && ($order->payment_status === 'PAID' || $order->payment_method === 'COD'))
-                                        <form action="{{ route('admin.orders.status.update', $order) }}" method="POST">
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="order_status" value="PROCESSING">
-                                            <input type="hidden" name="return_to" value="index">
-                                            <button class="btn btn-outline-success btn-sm" type="submit" title="Xác nhận đơn hàng">
-                                                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Xác nhận
-                                            </button>
-                                        </form>
-                                    @elseif ($order->order_status === 'PROCESSING')
+                                    @if (($order->order_status === 'PENDING' && ($order->payment_status === 'PAID' || $order->payment_method === 'COD')) || $order->order_status === 'PROCESSING')
                                         <form action="{{ route('admin.orders.status.update', $order) }}" method="POST">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="order_status" value="SHIPPED">
                                             <input type="hidden" name="return_to" value="index">
-                                            <button class="btn btn-outline-primary btn-sm" type="submit" title="Chuyển sang đang giao">
-                                                <i class="bi bi-truck me-1" aria-hidden="true"></i>Giao hàng
+                                            <button class="btn btn-outline-success btn-sm admin-icon-button" type="submit" title="Xác nhận & giao hàng" aria-label="Xác nhận & giao hàng">
+                                                <i class="bi bi-truck" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                     @endif

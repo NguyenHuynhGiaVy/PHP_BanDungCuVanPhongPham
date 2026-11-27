@@ -101,7 +101,7 @@ class OrderController extends Controller
         return match ($order->order_status) {
             'PENDING' => $order->payment_status === 'PAID'
                 || $order->payment_method === 'COD'
-                ? ['PROCESSING', 'CANCELLED']
+                ? ['PROCESSING', 'SHIPPED', 'CANCELLED']
                 : ['CANCELLED'],
             'PROCESSING' => $order->payment_status === 'PAID'
                 || $order->payment_method === 'COD'

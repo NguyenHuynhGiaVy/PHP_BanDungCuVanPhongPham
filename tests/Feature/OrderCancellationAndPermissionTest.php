@@ -330,17 +330,7 @@ class OrderCancellationAndPermissionTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.orders.index'))
             ->assertOk()
-            ->assertSee('Xác nhận');
-
-        $this->actingAs($admin)
-            ->from(route('admin.orders.index'))
-            ->patch(route('admin.orders.status.update', $order), [
-                'order_status' => 'PROCESSING',
-                'return_to' => 'index',
-            ])
-            ->assertRedirect(route('admin.orders.index'));
-
-        $this->assertEquals('PROCESSING', $order->fresh()->order_status);
+            ->assertSee('Xác nhận & giao hàng', false);
 
         $this->actingAs($admin)
             ->from(route('admin.orders.index'))
