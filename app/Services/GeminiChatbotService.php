@@ -24,7 +24,7 @@ class GeminiChatbotService
     public function reply(?User $user, string $message, array $history = []): array
     {
         $apiKey = trim((string) config('services.gemini.api_key'));
-        $model = trim((string) config('services.gemini.model', 'gemini-2.5-flash'));
+        $model = trim((string) config('services.gemini.model', 'gemini-3-flash-preview'));
 
         if ($apiKey === '') {
             return [

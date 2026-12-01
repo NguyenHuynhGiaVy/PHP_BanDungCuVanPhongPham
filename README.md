@@ -159,7 +159,7 @@ CLOUDINARY_FOLDER=viet-thinh
 
 # Gemini AI Chatbot
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3-flash-preview
 ```
 
 > Với `SESSION_DRIVER`, `CACHE_STORE` và `QUEUE_CONNECTION` là `database`, bảng tương ứng được tạo khi chạy `php artisan migrate`. Nếu dùng hàng đợi, chạy thêm `php artisan queue:work`.
