@@ -65,6 +65,7 @@ class ProductController extends Controller
             ->with($this->productCardRelations())
             ->withCount(['reviews as approved_reviews_count' => static fn (Builder $query): Builder => $query->where('status', 1)])
             ->withAvg(['reviews as approved_reviews_average' => static fn (Builder $query): Builder => $query->where('status', 1)], 'rating')
+            ->withSoldQuantity()
             ->orderByDesc('id')
             ->limit(4)
             ->get();
@@ -125,6 +126,7 @@ class ProductController extends Controller
             ->where('status', 1)
             ->whereHas('category', static fn (Builder $query): Builder => $query->where('status', 1))
             ->whereHas('variants', $matchesSelectedVariants)
+            ->withSoldQuantity()
             ->when($category !== null, static fn (Builder $query): Builder => $query->where('category_id', $category->id))
             ->when($brandId !== null, static fn (Builder $query): Builder => $query->where('brand_id', $brandId))
             ->when($searchTerm !== '', static function (Builder $query) use ($searchTerm): void {

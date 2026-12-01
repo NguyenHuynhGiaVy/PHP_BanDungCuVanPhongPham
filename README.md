@@ -31,7 +31,8 @@ Hệ thống thương mại điện tử bán văn phòng phẩm và dụng cụ
 | Giỏ hàng | Thêm, cập nhật số lượng, xóa sản phẩm |
 | Yêu thích | Lưu sản phẩm để mua sau |
 | Thanh toán | COD, VNPay (sandbox) và Mock để kiểm thử |
-| Mã giảm giá | Nhập coupon khi thanh toán |
+| Mã giảm giá | Nhận mã công khai / từ thông báo và tự động áp dụng mã giảm nhiều nhất khi đủ điều kiện |
+| Trợ lý AI (Chatbot) | Tư vấn sản phẩm và đặt mua nhanh qua VNPay bằng Gemini API |
 | Đơn hàng | Theo dõi lịch sử và trạng thái đơn |
 | Tài khoản | Đăng ký, đăng nhập, quên mật khẩu, quản lý thông tin và địa chỉ giao hàng |
 | Đánh giá | Khách hàng đánh giá sản phẩm, quản trị viên duyệt |
@@ -155,6 +156,10 @@ CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 CLOUDINARY_FOLDER=viet-thinh
+
+# Gemini AI Chatbot
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 > Với `SESSION_DRIVER`, `CACHE_STORE` và `QUEUE_CONNECTION` là `database`, bảng tương ứng được tạo khi chạy `php artisan migrate`. Nếu dùng hàng đợi, chạy thêm `php artisan queue:work`.

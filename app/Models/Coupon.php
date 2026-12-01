@@ -45,7 +45,7 @@ class Coupon extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'coupon_user')
-            ->withPivot(['assigned_at', 'used_at'])
+            ->withPivot(['assigned_at', 'claimed_at', 'used_at'])
             ->withTimestamps();
     }
 }

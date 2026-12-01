@@ -63,6 +63,13 @@ class User extends Authenticatable
         return $this->hasMany(Wishlist::class);
     }
 
+    public function coupons()
+    {
+        return $this->belongsToMany(Coupon::class, 'coupon_user')
+            ->withPivot(['assigned_at', 'claimed_at', 'used_at'])
+            ->withTimestamps();
+    }
+
     public function hasPermission(string $code): bool
     {
         if ($this->role?->name === 'ADMIN') {

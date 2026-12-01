@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -54,6 +55,7 @@ class HomeController extends Controller
             ->with($productCardRelations)
             ->withCount(['reviews as approved_reviews_count' => $approvedReviews])
             ->withAvg(['reviews as approved_reviews_average' => $approvedReviews], 'rating')
+            ->withSoldQuantity()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(8)
@@ -92,6 +94,7 @@ class HomeController extends Controller
             ->with($discountedProductCardRelations)
             ->withCount(['reviews as approved_reviews_count' => $approvedReviews])
             ->withAvg(['reviews as approved_reviews_average' => $approvedReviews], 'rating')
+            ->withSoldQuantity()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(8)
@@ -121,11 +124,29 @@ class HomeController extends Controller
             ->limit(10)
             ->get(['id', 'name', 'slug', 'logo']);
 
+        $publicCoupons = Coupon::query()
+            ->where('status', 1)
+            ->where('audience', 'public')
+            ->where('start_date', '<=', now())
+            ->where('end_date', '>=', now())
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull('usage_limit')
+                ->orWhereColumn('used_count', '<', 'usage_limit'))
+            ->orderBy('end_date')
+            ->limit(6)
+            ->get(['id', 'code', 'discount_type', 'discount_value', 'max_discount', 'min_order_value', 'end_date']);
+
+        $claimedCouponIds = auth()->check()
+            ? auth()->user()->coupons()->wherePivotNotNull('claimed_at')->pluck('coupons.id')->all()
+            : [];
+
         return view('home', [
             'categories' => $categories,
             'newProducts' => $newProducts,
             'bestSellingProducts' => $bestSellingProducts,
             'promotionalProducts' => $promotionalProducts,
+            'publicCoupons' => $publicCoupons,
+            'claimedCouponIds' => $claimedCouponIds,
             'productCategories' => $productCategories,
             'brands' => $brands,
         ]);

@@ -545,7 +545,8 @@ a.store-marquee-item:hover {
 }
 
 .hero-main {
-    height: 400px;
+    aspect-ratio: 3 / 1;
+    height: auto;
     border-radius: 0;
     position: relative;
 }
@@ -563,21 +564,23 @@ a.store-marquee-item:hover {
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    height: 400px;
+    height: 100%;
 }
 
 .hero-side-banner {
     flex: 1 1 0;
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-decoration: none;
-    border: 1px solid var(--store-border);
+    border: none;
     border-radius: 0;
-    transition: transform 180ms ease, box-shadow 180ms ease;
+    background: transparent;
+    transition: transform 180ms ease;
 }
 
 .hero-side-banner:hover {
     transform: translateY(-3px);
-    box-shadow: var(--store-shadow-md) !important;
 }
 
 @media (max-width: 991.98px) {
@@ -591,7 +594,8 @@ a.store-marquee-item:hover {
     }
 
     .hero-main {
-        height: 300px;
+        aspect-ratio: 3 / 1;
+        height: auto;
     }
 }
 

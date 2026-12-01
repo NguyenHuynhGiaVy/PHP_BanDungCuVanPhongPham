@@ -44,6 +44,41 @@
     </main>
 
     @include('layouts.partials.footer')
+    @include('layouts.partials.chatbot')
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        document.querySelectorAll('.claim-coupon-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const url = btn.dataset.claimUrl;
+                if (!url || btn.disabled) return;
+                btn.disabled = true;
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrf,
+                            'Accept': 'application/json',
+                        },
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.ok) {
+                        btn.innerHTML = '<i class="bi bi-check2"></i> Đã nhận';
+                        btn.classList.remove('btn-outline-danger', 'btn-primary');
+                        btn.classList.add('btn-success');
+                    } else {
+                        btn.disabled = false;
+                        alert(data.message || 'Không thể nhận mã này.');
+                    }
+                } catch (e) {
+                    btn.disabled = false;
+                    alert('Có lỗi kết nối, vui lòng thử lại.');
+                }
+            });
+        });
+    });
+    </script>
 
     @stack('scripts')
 </body>

@@ -19,6 +19,7 @@ class AccountController extends Controller
             'recentOrders' => $user->orders()->latest()->limit(5)->get(),
             'addresses' => $user->addresses()->latest()->get(),
             'notifications' => $user->notifications()->latest()->limit(10)->get(),
+            'claimedCouponIds' => $user->coupons()->wherePivotNotNull('claimed_at')->pluck('coupons.id')->all(),
         ]);
     }
 

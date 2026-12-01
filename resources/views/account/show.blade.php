@@ -42,9 +42,25 @@
                                         @endif
                                         <small class="d-block text-secondary mt-1">{{ $notification->created_at->format('d/m/Y H:i') }}</small>
                                     </div>
-                                    @if (! empty($notification->data['url']))
-                                        <a class="btn btn-sm btn-outline-primary" href="{{ $notification->data['url'] }}">Dùng ngay</a>
-                                    @endif
+                                    @php
+                                        $couponId = (int) ($notification->data['coupon_id'] ?? 0);
+                                        $isClaimed = $couponId > 0 && in_array($couponId, $claimedCouponIds ?? [], true);
+                                    @endphp
+                                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                        @if ($couponId > 0)
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm claim-coupon-btn {{ $isClaimed ? 'btn-success' : 'btn-primary' }}"
+                                                data-claim-url="{{ route('coupons.claim', $couponId) }}"
+                                                @disabled($isClaimed)
+                                            >
+                                                <i class="bi {{ $isClaimed ? 'bi-check2' : 'bi-gift' }}"></i> {{ $isClaimed ? 'Đã nhận' : 'Nhận mã' }}
+                                            </button>
+                                        @endif
+                                        @if (! empty($notification->data['url']))
+                                            <a class="btn btn-sm btn-outline-primary" href="{{ $notification->data['url'] }}">Dùng ngay</a>
+                                        @endif
+                                    </div>
                                 </div>
                             @endforeach
                         </div>

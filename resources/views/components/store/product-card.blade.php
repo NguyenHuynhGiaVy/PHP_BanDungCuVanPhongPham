@@ -22,7 +22,7 @@ $availableQuantity = $inventory ? max(0, $inventory->quantity - $inventory->rese
     <div class="store-product-details">
         <div class="mb-1">
             <span class="badge" style="background-color: #f0f5ff; color: #1e40af; font-weight: 500; font-size: 0.7rem; padding: 0.35rem 0.5rem;">
-                Đã bán: {{ $product->sold_count ?? rand(1, 99).'.' . rand(1,9) . 'k' }}
+                Đã bán: {{ number_format((int) ($product->sold_quantity ?? $product->sold_count ?? 0), 0, ',', '.') }}
             </span>
         </div>
 

@@ -20,7 +20,9 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\AuthenticationController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CouponClaimController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
@@ -38,6 +40,8 @@ Route::get('/products', [ProductController::class, 'index'])->name('products.ind
 Route::get('/products/category/{category:slug}', [ProductController::class, 'category'])
     ->name('products.category');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::post('/chatbot/message', [ChatbotController::class, 'message'])->name('chatbot.message');
+Route::post('/chatbot/reset', [ChatbotController::class, 'reset'])->name('chatbot.reset');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticationController::class, 'createLogin'])->name('login');
@@ -78,6 +82,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/checkout/vnpay-return', [CheckoutController::class, 'vnpayReturn'])->name('checkout.vnpay.return');
+    Route::post('/coupons/{coupon}/claim', [CouponClaimController::class, 'store'])
+        ->whereNumber('coupon')
+        ->name('coupons.claim');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');

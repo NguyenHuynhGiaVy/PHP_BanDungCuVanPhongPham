@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Product extends Model
 {
@@ -53,5 +55,18 @@ class Product extends Model
     public function wishlists()
     {
         return $this->hasMany(Wishlist::class);
+    }
+
+    public function scopeWithSoldQuantity(Builder $query): Builder
+    {
+        $soldSubquery = DB::table('order_items')
+            ->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->selectRaw('COALESCE(SUM(order_items.quantity), 0)')
+            ->whereColumn('product_variants.product_id', 'products.id')
+            ->where('orders.payment_status', 'PAID')
+            ->where('orders.order_status', '!=', 'CANCELLED');
+
+        return $query->addSelect(['sold_quantity' => $soldSubquery]);
     }
 }

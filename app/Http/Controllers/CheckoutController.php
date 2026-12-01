@@ -40,21 +40,61 @@ class CheckoutController extends Controller
             ->latest()
             ->first();
 
+        $availableCoupons = Coupon::query()
+            ->where('status', 1)
+            ->where('start_date', '<=', now())
+            ->where('end_date', '>=', now())
+            ->where(static fn ($query) => $query
+                ->whereNull('usage_limit')
+                ->orWhereColumn('used_count', '<', 'usage_limit'))
+            ->where(static fn ($query) => $query
+                ->where('audience', 'public')
+                ->orWhere(static fn ($privateQuery) => $privateQuery
+                    ->where('audience', 'private')
+                    ->whereHas('users', static fn ($userQuery) => $userQuery->whereKey($request->user()->id))))
+            ->orderBy('end_date')
+            ->get(['id', 'code', 'discount_type', 'discount_value', 'max_discount', 'min_order_value', 'audience']);
+
+        $claimedCouponIds = $request->user()
+            ->coupons()
+            ->wherePivotNotNull('claimed_at')
+            ->wherePivotNull('used_at')
+            ->pluck('coupons.id')
+            ->all();
+
+        $autoAppliedCoupon = null;
+        $autoDiscountAmount = 0.0;
+
+        foreach ($availableCoupons as $coupon) {
+            if (! in_array($coupon->id, $claimedCouponIds, true)) {
+                continue;
+            }
+            if ((float) $coupon->min_order_value > $cartTotal) {
+                continue;
+            }
+
+            $discount = $coupon->discount_type === 'percentage'
+                ? round($cartTotal * (float) $coupon->discount_value / 100, 2)
+                : (float) $coupon->discount_value;
+
+            if ($coupon->max_discount !== null) {
+                $discount = min($discount, (float) $coupon->max_discount);
+            }
+            $discount = min($discount, $cartTotal);
+
+            if ($discount > $autoDiscountAmount) {
+                $autoDiscountAmount = $discount;
+                $autoAppliedCoupon = $coupon;
+            }
+        }
+
         return view('checkout.create', [
             'cart' => $cart,
             'cartTotal' => $cartTotal,
             'defaultAddress' => $defaultAddress,
-            'availableCoupons' => Coupon::query()
-                ->where('status', 1)
-                ->where('start_date', '<=', now())
-                ->where('end_date', '>=', now())
-                ->where(static fn ($query) => $query
-                    ->where('audience', 'public')
-                    ->orWhere(static fn ($privateQuery) => $privateQuery
-                        ->where('audience', 'private')
-                        ->whereHas('users', static fn ($userQuery) => $userQuery->whereKey($request->user()->id))))
-                ->orderBy('end_date')
-                ->get(['id', 'code', 'discount_type', 'discount_value', 'audience']),
+            'availableCoupons' => $availableCoupons,
+            'autoAppliedCoupon' => $autoAppliedCoupon,
+            'autoDiscountAmount' => $autoDiscountAmount,
         ]);
     }
 

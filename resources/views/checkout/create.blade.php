@@ -225,11 +225,17 @@
                                 class="form-control"
                                 id="coupon_code"
                                 name="coupon_code"
-                                value="{{ old('coupon_code') }}"
+                                value="{{ old('coupon_code', $autoAppliedCoupon?->code) }}"
                                 list="available-coupon-codes"
                                 maxlength="50"
                                 placeholder="Nhập hoặc chọn mã ưu đãi"
                             >
+                            @if ($autoAppliedCoupon && old('coupon_code') === null)
+                                <div class="text-success small mt-1">
+                                    <i class="bi bi-check-circle-fill me-1"></i>
+                                    Đã tự động áp dụng mã <strong>{{ $autoAppliedCoupon->code }}</strong> đã nhận (giảm {{ number_format($autoDiscountAmount, 0, ',', '.') }} ₫).
+                                </div>
+                            @endif
                             <datalist id="available-coupon-codes">
                                 @foreach ($availableCoupons as $availableCoupon)
                                     <option value="{{ $availableCoupon->code }}"></option>
@@ -241,6 +247,12 @@
                             <span>Tạm tính</span>
                             <span class="text-dark fw-semibold">{{ number_format($cartTotal, 0, ',', '.') }} ₫</span>
                         </div>
+                        @if (($autoDiscountAmount ?? 0) > 0)
+                        <div class="d-flex justify-content-between text-success small mb-2">
+                            <span>Giảm giá ({{ $autoAppliedCoupon?->code }})</span>
+                            <span class="fw-semibold">-{{ number_format($autoDiscountAmount, 0, ',', '.') }} ₫</span>
+                        </div>
+                        @endif
                         <div class="d-flex justify-content-between text-secondary small mb-3">
                             <span>Phí vận chuyển</span>
                             <span class="text-success fw-semibold">Miễn phí</span>
@@ -250,7 +262,7 @@
 
                         <div class="d-flex justify-content-between align-items-baseline mb-4">
                             <span class="fw-bold text-dark">Tổng thanh toán:</span>
-                            <span class="fs-4 fw-bold text-danger">{{ number_format($cartTotal, 0, ',', '.') }} ₫</span>
+                            <span class="fs-4 fw-bold text-danger">{{ number_format(max(0, $cartTotal - ($autoDiscountAmount ?? 0)), 0, ',', '.') }} ₫</span>
                         </div>
 
                         <!-- Nút Xác nhận đặt hàng -->
