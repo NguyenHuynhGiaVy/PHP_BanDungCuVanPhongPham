@@ -220,39 +220,68 @@
 
                         <!-- Chi tiết tính tiền -->
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-secondary" for="coupon_code">Mã khuyến mãi</label>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label small fw-semibold text-secondary mb-0">Mã khuyến mãi đã nhận</label>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary d-none" id="clear-coupon-btn">Bỏ chọn</button>
+                            </div>
                             <input
-                                class="form-control"
+                                type="hidden"
                                 id="coupon_code"
                                 name="coupon_code"
                                 value="{{ old('coupon_code', $autoAppliedCoupon?->code) }}"
-                                list="available-coupon-codes"
-                                maxlength="50"
-                                placeholder="Nhập hoặc chọn mã ưu đãi"
                             >
-                            @if ($autoAppliedCoupon && old('coupon_code') === null)
-                                <div class="text-success small mt-1">
-                                    <i class="bi bi-check-circle-fill me-1"></i>
-                                    Đã tự động áp dụng mã <strong>{{ $autoAppliedCoupon->code }}</strong> đã nhận (giảm {{ number_format($autoDiscountAmount, 0, ',', '.') }} ₫).
+                            @if (($claimedCoupons ?? collect())->isNotEmpty())
+                                <div class="d-flex flex-column gap-2" id="claimed-coupon-list">
+                                    @foreach ($claimedCoupons as $claimedCoupon)
+                                        @php
+                                            $isEligible = (float) $claimedCoupon->min_order_value <= $cartTotal;
+                                            $isSelected = strtoupper((string) old('coupon_code', $autoAppliedCoupon?->code)) === strtoupper($claimedCoupon->code);
+                                            $discountLabel = $claimedCoupon->discount_type === 'percentage'
+                                                ? 'Giảm '.rtrim(rtrim(number_format((float) $claimedCoupon->discount_value, 2, '.', ''), '0'), '.').'%'
+                                                : 'Giảm '.number_format((float) $claimedCoupon->discount_value, 0, ',', '.').' ₫';
+                                        @endphp
+                                        <button
+                                            type="button"
+                                            class="btn text-start border rounded-3 p-2 coupon-select-btn {{ $isEligible ? ($isSelected ? 'border-primary bg-primary bg-opacity-10' : 'bg-white border-secondary-subtle') : 'bg-light text-muted opacity-50' }}"
+                                            data-code="{{ $claimedCoupon->code }}"
+                                            @disabled(! $isEligible)
+                                        >
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold small {{ $isEligible ? 'text-primary' : 'text-secondary' }}">
+                                                    <i class="bi bi-ticket-perforated me-1"></i>{{ $claimedCoupon->code }}
+                                                </span>
+                                                <span class="badge {{ $isEligible ? 'bg-danger-subtle text-danger' : 'bg-secondary-subtle text-secondary' }}">
+                                                    {{ $discountLabel }}
+                                                </span>
+                                            </div>
+                                            <div class="text-muted mt-1" style="font-size: 0.74rem;">
+                                                @if ((float) $claimedCoupon->min_order_value > 0)
+                                                    Đơn tối thiểu {{ number_format((float) $claimedCoupon->min_order_value, 0, ',', '.') }} ₫
+                                                @else
+                                                    Áp dụng cho mọi đơn hàng
+                                                @endif
+                                                @if (! $isEligible)
+                                                    · Chưa đủ điều kiện
+                                                @endif
+                                            </div>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="p-2 rounded-3 bg-light border text-muted small">
+                                    Bạn chưa nhận mã khuyến mãi nào. Hãy nhận mã ở <a href="{{ route('home') }}#khuyen-mai-voucher" class="text-decoration-none">trang chủ</a>.
                                 </div>
                             @endif
-                            <datalist id="available-coupon-codes">
-                                @foreach ($availableCoupons as $availableCoupon)
-                                    <option value="{{ $availableCoupon->code }}"></option>
-                                @endforeach
-                            </datalist>
                             @error('coupon_code')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="d-flex justify-content-between text-secondary small mb-2">
                             <span>Tạm tính</span>
                             <span class="text-dark fw-semibold">{{ number_format($cartTotal, 0, ',', '.') }} ₫</span>
                         </div>
-                        @if (($autoDiscountAmount ?? 0) > 0)
-                        <div class="d-flex justify-content-between text-success small mb-2">
-                            <span>Giảm giá ({{ $autoAppliedCoupon?->code }})</span>
-                            <span class="fw-semibold">-{{ number_format($autoDiscountAmount, 0, ',', '.') }} ₫</span>
+                        <div class="d-flex justify-content-between text-success small mb-2 {{ ($autoDiscountAmount ?? 0) > 0 ? '' : 'd-none' }}" id="checkout-discount-row">
+                            <span id="checkout-discount-label">Giảm giá ({{ $autoAppliedCoupon?->code }})</span>
+                            <span class="fw-semibold" id="checkout-discount-amount">-{{ number_format($autoDiscountAmount ?? 0, 0, ',', '.') }} ₫</span>
                         </div>
-                        @endif
                         <div class="d-flex justify-content-between text-secondary small mb-3">
                             <span>Phí vận chuyển</span>
                             <span class="text-success fw-semibold">Miễn phí</span>
@@ -262,7 +291,7 @@
 
                         <div class="d-flex justify-content-between align-items-baseline mb-4">
                             <span class="fw-bold text-dark">Tổng thanh toán:</span>
-                            <span class="fs-4 fw-bold text-danger">{{ number_format(max(0, $cartTotal - ($autoDiscountAmount ?? 0)), 0, ',', '.') }} ₫</span>
+                            <span class="fs-4 fw-bold text-danger" id="checkout-total-amount">{{ number_format(max(0, $cartTotal - ($autoDiscountAmount ?? 0)), 0, ',', '.') }} ₫</span>
                         </div>
 
                         <!-- Nút Xác nhận đặt hàng -->
@@ -294,6 +323,81 @@
                     }
                 });
             });
+            const couponInput = document.getElementById('coupon_code');
+            const clearCouponBtn = document.getElementById('clear-coupon-btn');
+            const couponButtons = document.querySelectorAll('.coupon-select-btn');
+            const discountRow = document.getElementById('checkout-discount-row');
+            const discountLabel = document.getElementById('checkout-discount-label');
+            const discountAmountEl = document.getElementById('checkout-discount-amount');
+            const totalAmountEl = document.getElementById('checkout-total-amount');
+            const cartSubtotal = {{ (float) $cartTotal }};
+            @php
+                $couponPayloads = $availableCoupons->map(fn ($c) => [
+                    'code' => strtoupper($c->code),
+                    'discount_type' => $c->discount_type,
+                    'discount_value' => (float) $c->discount_value,
+                    'max_discount' => $c->max_discount !== null ? (float) $c->max_discount : null,
+                    'min_order_value' => (float) $c->min_order_value,
+                ])->values();
+            @endphp
+            const availableCoupons = @json($couponPayloads);
+
+            const formatVnd = (value) => Math.round(value).toLocaleString('vi-VN') + ' ₫';
+
+            const updateCouponPreview = () => {
+                if (!couponInput) return;
+                const code = couponInput.value.trim().toUpperCase();
+                const matched = availableCoupons.find((c) => c.code === code);
+
+                couponButtons.forEach((btn) => {
+                    if (btn.disabled) return;
+                    const isActive = (btn.dataset.code || '').toUpperCase() === code && code !== '';
+                    btn.classList.toggle('border-primary', isActive);
+                    btn.classList.toggle('bg-primary', isActive);
+                    btn.classList.toggle('bg-opacity-10', isActive);
+                    btn.classList.toggle('bg-white', !isActive);
+                    btn.classList.toggle('border-secondary-subtle', !isActive);
+                });
+
+                clearCouponBtn?.classList.toggle('d-none', code === '');
+
+                if (!matched || cartSubtotal < matched.min_order_value) {
+                    discountRow?.classList.add('d-none');
+                    if (totalAmountEl) totalAmountEl.textContent = formatVnd(cartSubtotal);
+                    return;
+                }
+
+                let discount = matched.discount_type === 'percentage'
+                    ? Math.round(cartSubtotal * matched.discount_value / 100)
+                    : matched.discount_value;
+
+                if (matched.max_discount !== null) {
+                    discount = Math.min(discount, matched.max_discount);
+                }
+                discount = Math.min(discount, cartSubtotal);
+
+                if (discountLabel) discountLabel.textContent = `Giảm giá (${matched.code})`;
+                if (discountAmountEl) discountAmountEl.textContent = `-${formatVnd(discount)}`;
+                discountRow?.classList.remove('d-none');
+                if (totalAmountEl) totalAmountEl.textContent = formatVnd(Math.max(0, cartSubtotal - discount));
+            };
+
+            couponButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled || !couponInput) return;
+                    const clickedCode = btn.dataset.code || '';
+                    couponInput.value = couponInput.value.trim().toUpperCase() === clickedCode.toUpperCase() ? '' : clickedCode;
+                    updateCouponPreview();
+                });
+            });
+
+            clearCouponBtn?.addEventListener('click', () => {
+                if (!couponInput) return;
+                couponInput.value = '';
+                updateCouponPreview();
+            });
+
+            updateCouponPreview();
         });
     </script>
 @endsection

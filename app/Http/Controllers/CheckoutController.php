@@ -93,6 +93,7 @@ class CheckoutController extends Controller
             'cartTotal' => $cartTotal,
             'defaultAddress' => $defaultAddress,
             'availableCoupons' => $availableCoupons,
+            'claimedCoupons' => $availableCoupons->whereIn('id', $claimedCouponIds)->values(),
             'autoAppliedCoupon' => $autoAppliedCoupon,
             'autoDiscountAmount' => $autoDiscountAmount,
         ]);
