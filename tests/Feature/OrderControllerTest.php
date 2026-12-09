@@ -58,4 +58,48 @@ class OrderControllerTest extends TestCase
             ->assertSee('ORDER-OWNED-001')
             ->assertSee('Thanh toán mô phỏng thành công');
     }
+
+    public function test_customer_confirmation_is_recorded_in_order_status_history(): void
+    {
+        $user = $this->createCustomer();
+        $orderId = DB::table('orders')->insertGetId([
+            'user_id' => $user->id,
+            'order_code' => 'ORDER-RECEIVED-001',
+            'subtotal' => 10000,
+            'total_amount' => 10000,
+            'payment_method' => 'COD',
+            'payment_status' => 'PENDING',
+            'order_status' => 'SHIPPED',
+            'receiver_name' => $user->full_name,
+            'receiver_phone' => '0900000000',
+            'shipping_address' => 'Địa chỉ nhận hàng',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('orders.received', $orderId))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId,
+            'order_status' => 'DELIVERED',
+            'payment_status' => 'PAID',
+        ]);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $orderId,
+            'previous_status' => 'SHIPPED',
+            'new_status' => 'DELIVERED',
+            'changed_by_user_id' => $user->id,
+            'note' => 'Khách hàng xác nhận đã nhận hàng.',
+        ]);
+        $notification = $user->notifications()->latest()->firstOrFail();
+        $this->assertSame('DELIVERED', $notification->data['status']);
+        $this->assertSame('Đơn hàng #ORDER-RECEIVED-001 đã giao thành công.', $notification->data['message']);
+
+        $this->get(route('orders.show', $orderId))
+            ->assertOk()
+            ->assertSee('Lịch sử trạng thái')
+            ->assertSee('Đang giao hàng → Đã nhận hàng');
+    }
 }

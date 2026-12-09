@@ -19,7 +19,7 @@ class CancelOrder
      */
     public function handle(Order $order, ?string $reason = null, ?User $actor = null): Order
     {
-        return DB::transaction(function () use ($order, $reason): Order {
+        return DB::transaction(function () use ($order, $reason, $actor): Order {
             $lockedOrder = Order::query()
                 ->lockForUpdate()
                 ->findOrFail($order->id);
@@ -30,11 +30,16 @@ class CancelOrder
                 ]);
             }
 
-            $lockedOrder->order_status = 'CANCELLED';
+            $updateData = [];
             if ($lockedOrder->payment_status !== 'PAID') {
-                $lockedOrder->payment_status = 'FAILED';
+                $updateData['payment_status'] = 'FAILED';
             }
-            $lockedOrder->save();
+            $lockedOrder->transitionStatusTo(
+                'CANCELLED',
+                $actor,
+                $reason ?? 'Đơn hàng bị hủy.',
+                $updateData,
+            );
 
             // Mark any pending payments as FAILED
             $lockedOrder->payments()

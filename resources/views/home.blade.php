@@ -157,6 +157,21 @@
     </section>
     @endif
 
+    <!-- 2.7. SẢN PHẨM NỔI BẬT -->
+    @if ($featuredProducts->isNotEmpty())
+    <section class="home-section" id="san-pham-noi-bat">
+        <div class="home-section-header">
+            <h2 class="home-section-title text-warning"><i class="bi bi-award-fill"></i> Sản Phẩm Nổi Bật</h2>
+            <a href="{{ route('products.index') }}" class="home-view-all">Xem tất cả <i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2 g-md-3">
+            @foreach ($featuredProducts as $product)
+                <div class="col"><x-store.product-card :product="$product" /></div>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
     <!-- 3. SẢN PHẨM BÁN CHẠY (GRID + ADS BÊN PHẢI) -->
     <section class="home-section" id="ban-chay">
         <div class="home-section-header">

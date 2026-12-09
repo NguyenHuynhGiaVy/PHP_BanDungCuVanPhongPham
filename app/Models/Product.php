@@ -18,12 +18,14 @@ class Product extends Model
         'slug',
         'description',
         'status',
+        'is_featured',
     ];
 
     protected function casts(): array
     {
         return [
             'status' => 'integer',
+            'is_featured' => 'boolean',
         ];
     }
 

@@ -36,11 +36,7 @@ class ForgotPasswordController extends Controller
         $token = Password::broker()->createToken($user);
         $resetUrl = route('password.reset', ['token' => $token, 'email' => $user->email]);
 
-        try {
-            $user->sendPasswordResetNotification($token);
-        } catch (\Throwable $e) {
-            // Trường hợp môi trường local chưa cấu hình SMTP mail server
-        }
+        $user->sendPasswordResetNotification($token);
 
         return back()->with([
             'status' => 'Chúng tôi đã tạo liên kết đặt lại mật khẩu cho tài khoản của bạn.',

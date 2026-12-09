@@ -19,6 +19,7 @@ class UpdateOrderStatusRequest extends FormRequest
     {
         return [
             'order_status' => ['required', Rule::in(['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'])],
+            'status_note' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveProductVariantRequest;
+use App\Models\AdminActivityLog;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -23,12 +25,24 @@ class ProductVariantController extends Controller
 
     public function store(SaveProductVariantRequest $request, Product $product): RedirectResponse
     {
-        DB::transaction(function () use ($request, $product): void {
+        $actorId = (int) $request->user()->getAuthIdentifier();
+
+        DB::transaction(function () use ($request, $product, $actorId): void {
             $variant = $product->variants()->create($this->variantDetails($request->validated()));
             Inventory::query()->create([
                 'variant_id' => $variant->id,
                 'quantity' => 0,
                 'reserved_quantity' => 0,
+            ]);
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.updated',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+                'description' => 'Thêm biến thể "'.$variant->sku.'" cho sản phẩm "'.$product->name.'".',
+                'created_at' => now(),
             ]);
         });
 
@@ -42,13 +56,28 @@ class ProductVariantController extends Controller
 
     public function update(SaveProductVariantRequest $request, Product $product, ProductVariant $variant): RedirectResponse
     {
-        $variant->update($this->variantDetails($request->validated()));
+        $actorId = (int) $request->user()->getAuthIdentifier();
+
+        DB::transaction(function () use ($request, $product, $variant, $actorId): void {
+            $variant->update($this->variantDetails($request->validated()));
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.updated',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+                'description' => 'Cập nhật biến thể "'.$variant->sku.'" của sản phẩm "'.$product->name.'".',
+                'created_at' => now(),
+            ]);
+        });
 
         return redirect()->route('admin.products.edit', $product)->with('status', 'Biến thể đã được cập nhật.');
     }
 
-    public function destroy(Product $product, ProductVariant $variant): RedirectResponse
+    public function destroy(Request $request, Product $product, ProductVariant $variant): RedirectResponse
     {
+        $actorId = (int) $request->user()->getAuthIdentifier();
         $hasHistory = $variant->inventory()->exists()
             || $variant->supplierProducts()->exists()
             || $variant->cartItems()->exists()
@@ -56,12 +85,37 @@ class ProductVariantController extends Controller
             || $variant->inventoryTransactions()->exists();
 
         if ($hasHistory) {
-            $variant->update(['status' => 0]);
+            DB::transaction(function () use ($variant, $product, $actorId): void {
+                $variant->update(['status' => 0]);
+
+                AdminActivityLog::query()->create([
+                    'user_id' => $actorId,
+                    'action' => 'product.updated',
+                    'subject_type' => 'product',
+                    'subject_id' => $product->id,
+                    'subject_label' => $product->name,
+                    'description' => 'Ẩn biến thể "'.$variant->sku.'" của sản phẩm "'.$product->name.'".',
+                    'created_at' => now(),
+                ]);
+            });
 
             return redirect()->route('admin.products.edit', $product)->with('status', 'Biến thể đã được ẩn để giữ nguyên tồn kho và lịch sử.');
         }
 
-        $variant->delete();
+        DB::transaction(function () use ($variant, $product, $actorId): void {
+            $variantSku = $variant->sku;
+            $variant->delete();
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.updated',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+                'description' => 'Xóa biến thể "'.$variantSku.'" của sản phẩm "'.$product->name.'".',
+                'created_at' => now(),
+            ]);
+        });
 
         return redirect()->route('admin.products.edit', $product)->with('status', 'Biến thể đã được xóa.');
     }

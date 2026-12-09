@@ -256,6 +256,77 @@ a.store-marquee-item:hover {
     background: #fff;
 }
 
+.store-search-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.store-search-suggestions {
+    position: absolute;
+    z-index: 1030;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    left: 0;
+    max-height: min(60vh, 24rem);
+    overflow-y: auto;
+    border: 1px solid #dbe3ec;
+    border-radius: 0.65rem;
+    background: #fff;
+    box-shadow: 0 0.75rem 1.75rem rgba(15, 23, 42, 0.16);
+}
+
+.store-search-suggestion {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    color: var(--store-ink);
+    text-decoration: none;
+}
+
+.store-search-suggestion + .store-search-suggestion {
+    border-top: 1px solid #eef2f6;
+}
+
+.store-search-suggestion:hover,
+.store-search-suggestion:focus-visible {
+    background: #f3f7fb;
+    color: var(--store-ink);
+}
+
+.store-search-suggestion-image {
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: 0 0 auto;
+    border: 1px solid #eef2f6;
+    border-radius: 0.4rem;
+    object-fit: cover;
+}
+
+.store-search-suggestion-details {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.store-search-suggestion-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.store-search-suggestion-meta,
+.store-search-suggestion-message {
+    color: #64748b;
+    font-size: 0.8rem;
+}
+
+.store-search-suggestion-message {
+    padding: 0.8rem;
+}
+
 /* 3 tiêu chí con ngay dưới thanh search */
 .store-search-sub-badges {
     color: #64748b;

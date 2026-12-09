@@ -107,6 +107,16 @@ class OrderCancellationAndPermissionTest extends TestCase
 
         $this->assertEquals('CANCELLED', $order->fresh()->order_status);
         $this->assertEquals($initialQty + 3, $inventory->fresh()->quantity);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id,
+            'previous_status' => 'PENDING',
+            'new_status' => 'CANCELLED',
+            'changed_by_user_id' => $customer->id,
+            'note' => 'Khách hàng tự hủy đơn hàng',
+        ]);
+        $notification = $customer->notifications()->latest()->firstOrFail();
+        $this->assertSame('CANCELLED', $notification->data['status']);
+        $this->assertSame('Đơn hàng #'.$order->order_code.' đã bị hủy.', $notification->data['message']);
 
         $this->assertDatabaseHas('inventory_transactions', [
             'order_id' => $order->id,
@@ -155,6 +165,32 @@ class OrderCancellationAndPermissionTest extends TestCase
         $this->assertEquals($initialQty + 2, $inventory->fresh()->quantity);
     }
 
+    public function test_vnpay_success_records_the_automatic_order_status_change(): void
+    {
+        $customer = $this->createCustomer('user_vnpay_success@test.com');
+        [$order] = $this->createSampleOrder($customer, 'PENDING', 1);
+        $order->update(['payment_method' => 'VNPAY']);
+
+        $vnPayService = Mockery::mock(VNPayService::class);
+        $vnPayService->shouldReceive('validateSignature')->andReturn(true);
+        $this->app->instance(VNPayService::class, $vnPayService);
+
+        $this->actingAs($customer)
+            ->get(route('checkout.vnpay.return', [
+                'vnp_TxnRef' => $order->id.'_123456',
+                'vnp_ResponseCode' => '00',
+            ]))
+            ->assertRedirect(route('orders.show', $order));
+
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $order->id,
+            'previous_status' => 'PENDING',
+            'new_status' => 'PROCESSING',
+            'changed_by_user_id' => null,
+            'note' => 'Thanh toán VNPay thành công.',
+        ]);
+    }
+
     public function test_admin_can_update_order_to_cancelled_and_inventory_is_refunded(): void
     {
         $admin = $this->createAdminUser();
@@ -171,6 +207,13 @@ class OrderCancellationAndPermissionTest extends TestCase
         $response->assertRedirect(route('admin.orders.show', $order));
         $this->assertEquals('CANCELLED', $order->fresh()->order_status);
         $this->assertEquals($initialQty + 2, $inventory->fresh()->quantity);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'order.status_updated',
+            'subject_type' => 'order',
+            'subject_id' => $order->id,
+            'subject_label' => '#'.$order->order_code,
+        ]);
     }
 
     public function test_admin_can_update_shipped_order_to_delivered_and_marks_cod_paid(): void
@@ -190,6 +233,92 @@ class OrderCancellationAndPermissionTest extends TestCase
         $this->assertEquals('PAID', $freshOrder->payment_status);
         $this->assertEquals('SUCCESS', $freshOrder->payments()->first()->status);
         $this->assertNotNull($freshOrder->payments()->first()->paid_at);
+    }
+
+    public function test_admin_can_update_shipping_details_and_recalculate_an_unpaid_order(): void
+    {
+        $admin = $this->createAdminUser();
+        $customer = $this->createCustomer('shipping-details@test.com');
+        [$order] = $this->createSampleOrder($customer, 'PENDING', 2);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.shipping.update', $order), [
+                'shipping_carrier' => 'GHN',
+                'tracking_number' => 'GHN-123456',
+                'estimated_delivery_date' => '2026-12-15',
+                'shipping_fee' => '12000',
+            ])
+            ->assertRedirect(route('admin.orders.show', $order))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'shipping_carrier' => 'GHN',
+            'tracking_number' => 'GHN-123456',
+            'shipping_fee' => '12000.00',
+            'total_amount' => '112000.00',
+        ]);
+        $this->assertSame(
+            '2026-12-15',
+            $order->fresh()->estimated_delivery_date->format('Y-m-d'),
+        );
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'status' => 'PENDING',
+            'amount' => '112000.00',
+        ]);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'order.shipping_updated',
+            'subject_type' => 'order',
+            'subject_id' => $order->id,
+            'subject_label' => '#'.$order->order_code,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertSee('Thông tin vận chuyển')
+            ->assertSee('GHN-123456');
+
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('GHN')
+            ->assertSee('GHN-123456')
+            ->assertSee('15/12/2026')
+            ->assertSee('12.000 ₫');
+    }
+
+    public function test_admin_cannot_change_shipping_fee_after_payment(): void
+    {
+        $admin = $this->createAdminUser();
+        $customer = $this->createCustomer('paid-shipping-details@test.com');
+        [$order] = $this->createSampleOrder($customer, 'PROCESSING', 1);
+        $order->update(['payment_status' => 'PAID']);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.shipping.update', $order), [
+                'shipping_carrier' => 'GHTK',
+                'tracking_number' => 'GHTK-654321',
+                'estimated_delivery_date' => '2026-12-16',
+                'shipping_fee' => '5000',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('shipping_fee');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'shipping_carrier' => null,
+            'tracking_number' => null,
+            'shipping_fee' => '0.00',
+            'total_amount' => '50000.00',
+        ]);
+
+        $this->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertSee('Đơn hàng đã thanh toán; không thể thay đổi phí giao hàng.')
+            ->assertSee('readonly', false);
     }
 
     public function test_admin_can_cancel_shipped_order_and_inventory_is_refunded(): void
@@ -218,6 +347,24 @@ class OrderCancellationAndPermissionTest extends TestCase
             ->get(route('admin.staff.index'));
 
         $response->assertForbidden();
+    }
+
+    public function test_staff_can_view_activity_logs_only_with_product_or_order_permissions(): void
+    {
+        $productStaff = $this->createStaffUser(['manage_products']);
+        $this->actingAs($productStaff)
+            ->get(route('admin.activity-logs.index'))
+            ->assertOk();
+
+        $orderStaff = $this->createStaffUser(['manage_orders']);
+        $this->actingAs($orderStaff)
+            ->get(route('admin.activity-logs.index'))
+            ->assertOk();
+
+        $staffWithoutRelevantPermission = $this->createStaffUser(['view_dashboard']);
+        $this->actingAs($staffWithoutRelevantPermission)
+            ->get(route('admin.activity-logs.index'))
+            ->assertForbidden();
     }
 
     public function test_staff_with_manage_staff_can_access_staff_management(): void

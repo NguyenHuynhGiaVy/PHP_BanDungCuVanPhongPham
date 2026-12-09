@@ -44,6 +44,19 @@ class HomeController extends Controller
                 ->with('inventory'),
         ]);
 
+        $featuredProducts = Product::query()
+            ->where('status', 1)
+            ->where('is_featured', true)
+            ->whereHas('category', static fn (Builder $query): Builder => $query->where('status', 1))
+            ->whereHas('variants', static fn (Builder $query): Builder => $query->where('status', 1))
+            ->with($productCardRelations)
+            ->withCount(['reviews as approved_reviews_count' => $approvedReviews])
+            ->withAvg(['reviews as approved_reviews_average' => $approvedReviews], 'rating')
+            ->withSoldQuantity()
+            ->orderByDesc('id')
+            ->limit(8)
+            ->get();
+
         $categories = Category::query()
             ->where('status', 1)
             ->orderBy('name')
@@ -142,6 +155,7 @@ class HomeController extends Controller
 
         return view('home', [
             'categories' => $categories,
+            'featuredProducts' => $featuredProducts,
             'newProducts' => $newProducts,
             'bestSellingProducts' => $bestSellingProducts,
             'promotionalProducts' => $promotionalProducts,

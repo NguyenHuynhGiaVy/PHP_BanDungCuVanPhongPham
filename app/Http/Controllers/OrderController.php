@@ -21,7 +21,7 @@ class OrderController extends Controller
     public function show(Request $request, Order $order): View
     {
         abort_unless($order->user_id === $request->user()->id, 404);
-        $order->load(['items', 'payments']);
+        $order->load(['items', 'payments', 'statusHistories.changedBy:id,full_name']);
 
         return view('orders.show', ['order' => $order]);
     }
@@ -36,13 +36,18 @@ class OrderController extends Controller
             ]);
         }
 
-        $updateData = ['order_status' => 'DELIVERED'];
+        $updateData = [];
 
         if ($order->payment_method === 'COD') {
             $updateData['payment_status'] = 'PAID';
         }
 
-        $order->update($updateData);
+        $order->transitionStatusTo(
+            'DELIVERED',
+            $request->user(),
+            'Khách hàng xác nhận đã nhận hàng.',
+            $updateData,
+        );
 
         if ($order->payment_method === 'COD') {
             $order->payments()->latest('id')->first()?->update([

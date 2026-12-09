@@ -9,6 +9,7 @@ use App\Models\InventoryTransaction;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Notifications\OrderStatusChangedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -172,6 +173,18 @@ class CreateMockOrder
                 'receiver_phone' => $address->phone,
                 'shipping_address' => $shippingAddress,
             ]);
+
+            $order->statusHistories()->create([
+                'previous_status' => null,
+                'new_status' => $orderStatus,
+                'changed_by_user_id' => $user->id,
+                'note' => 'Đơn hàng được tạo.',
+                'changed_at' => now(),
+            ]);
+
+            if ($orderStatus === 'PROCESSING') {
+                $user->notify(new OrderStatusChangedNotification($order));
+            }
 
             foreach ($cartItems as $cartItem) {
                 $variant = $variants->get($cartItem->variant_id);

@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\CreatesCustomerCommerceRecords;
 use Tests\TestCase;
 
@@ -90,6 +92,28 @@ class AuthenticationControllerTest extends TestCase
             ->assertRedirectToRoute('home');
 
         $this->assertGuest();
+    }
+
+    public function test_password_reset_request_sends_a_reset_email(): void
+    {
+        Notification::fake();
+        $user = $this->createCustomer();
+
+        $this->post(route('password.email'), ['email' => $user->email])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        Notification::assertSentTo($user, ResetPasswordNotification::class, function (
+            ResetPasswordNotification $notification,
+            array $channels,
+        ) use ($user): bool {
+            $mail = $notification->toMail($user);
+
+            return $channels === ['mail']
+                && $mail->subject === 'Yêu cầu đặt lại mật khẩu'
+                && str_contains($notification->resetUrl, '/reset-password/')
+                && str_contains($notification->resetUrl, 'email='.urlencode($user->email));
+        });
     }
 
     public function test_admin_can_log_in_with_normalized_email_and_is_redirected_to_dashboard(): void

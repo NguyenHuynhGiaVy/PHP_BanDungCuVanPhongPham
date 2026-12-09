@@ -28,17 +28,23 @@
                 <section class="card border-0 shadow-sm rounded-3 p-4 mb-4">
                     <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
                         <i class="bi bi-bell fs-5 text-primary"></i>
-                        <h2 class="h5 fw-bold text-dark mb-0">Thông báo khuyến mãi</h2>
+                        <h2 class="h5 fw-bold text-dark mb-0">Thông báo đơn hàng và khuyến mãi</h2>
                     </div>
                     @if ($notifications->isNotEmpty())
                         <div class="d-flex flex-column gap-2">
                             @foreach ($notifications as $notification)
+                                @php
+                                    $isOrderNotification = ! empty($notification->data['order_id']);
+                                @endphp
                                 <div class="d-flex align-items-start gap-3 p-3 rounded-3 {{ $notification->read_at ? 'bg-light' : 'bg-primary bg-opacity-10 border border-primary-subtle' }}">
-                                    <i class="bi bi-ticket-perforated-fill text-primary fs-5"></i>
+                                    <i class="bi {{ $isOrderNotification ? 'bi-box-seam-fill' : 'bi-ticket-perforated-fill' }} text-primary fs-5"></i>
                                     <div class="flex-grow-1">
                                         <strong class="d-block text-dark">{{ $notification->data['message'] ?? 'Bạn có thông báo mới.' }}</strong>
                                         @if (! empty($notification->data['code']))
                                             <code class="text-primary">{{ $notification->data['code'] }}</code>
+                                        @endif
+                                        @if (! empty($notification->data['status']))
+                                            <small class="d-block text-secondary">{{ $notification->data['status'] }}</small>
                                         @endif
                                         <small class="d-block text-secondary mt-1">{{ $notification->created_at->format('d/m/Y H:i') }}</small>
                                     </div>
@@ -58,20 +64,17 @@
                                             </button>
                                         @endif
                                         @if (! empty($notification->data['url']))
-                                            <a class="btn btn-sm btn-outline-primary" href="{{ $notification->data['url'] }}">Dùng ngay</a>
+                                            <a class="btn btn-sm btn-outline-primary" href="{{ $notification->data['url'] }}">{{ $isOrderNotification ? 'Xem đơn hàng' : 'Dùng ngay' }}</a>
                                         @endif
                                     </div>
                                 </div>
                             @endforeach
                         </div>
-                        @php
-                            $user->unreadNotifications()->update(['read_at' => now()]);
-                        @endphp
                     @else
                         <div class="text-center py-4 text-secondary">
                             <i class="bi bi-bell-slash fs-2 d-block mb-2"></i>
                             <strong class="d-block text-dark">Chưa có thông báo</strong>
-                            <small>Các mã khuyến mãi được gửi riêng sẽ hiển thị tại đây.</small>
+                            <small>Thông báo thay đổi đơn hàng và mã khuyến mãi sẽ hiển thị tại đây.</small>
                         </div>
                     @endif
                 </section>

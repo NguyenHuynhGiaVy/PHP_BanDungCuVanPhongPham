@@ -15,11 +15,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class DashboardController extends Controller
 {
+    private const LOW_STOCK_THRESHOLD = 5;
+
     public function __invoke(Request $request): View|RedirectResponse
     {
         $user = $request->user();
@@ -55,27 +58,104 @@ class DashboardController extends Controller
 
             abort(403, 'Bạn không có quyền truy cập khu vực quản trị.');
         }
-        $monthlyRevenue = collect(range(5, 0))
-            ->map(function (int $monthsAgo): array {
-                $month = Carbon::now()->startOfMonth()->subMonths($monthsAgo);
-                $revenue = Order::query()
-                    ->where('payment_status', 'PAID')
-                    ->where('order_status', '!=', 'CANCELLED')
-                    ->whereYear('created_at', $month->year)
-                    ->whereMonth('created_at', $month->month)
-                    ->sum('total_amount');
+        $reportFilters = $request->validate([
+            'period' => ['nullable', 'in:day,month,year'],
+            'day' => ['nullable', 'date_format:Y-m-d'],
+            'month' => ['nullable', 'date_format:Y-m'],
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+        ]);
 
-                $orders = Order::query()
-                    ->whereYear('created_at', $month->year)
-                    ->whereMonth('created_at', $month->month)
-                    ->count();
+        $reportingNow = Carbon::now();
+        $reportPeriod = $reportFilters['period'] ?? 'month';
+        $selectedDay = $reportFilters['day'] ?? $reportingNow->toDateString();
+        $selectedMonth = $reportFilters['month'] ?? $reportingNow->format('Y-m');
+        $selectedYear = (int) ($reportFilters['year'] ?? $reportingNow->year);
+        $selectedDayDate = Carbon::parse($selectedDay);
+        $selectedMonthDate = Carbon::parse($selectedMonth.'-01');
+        $selectedYearDate = Carbon::parse($selectedYear.'-01-01');
+
+        [$periodStart, $periodEnd, $revenueReportLabel, $revenueBuckets] = match ($reportPeriod) {
+            'day' => [
+                $selectedDayDate->copy()->startOfDay(),
+                $selectedDayDate->copy()->endOfDay(),
+                'ngày '.$selectedDayDate->format('d/m/Y'),
+                collect([[
+                    'key' => $selectedDayDate->toDateString(),
+                    'label' => $selectedDayDate->format('d/m/Y'),
+                ]]),
+            ],
+            'month' => [
+                $selectedMonthDate->copy()->startOfMonth(),
+                $selectedMonthDate->copy()->endOfMonth()->endOfDay(),
+                'tháng '.$selectedMonthDate->format('m/Y'),
+                collect(range(1, $selectedMonthDate->daysInMonth))
+                    ->map(function (int $day) use ($selectedMonthDate): array {
+                        $date = $selectedMonthDate->copy()->day($day);
+
+                        return [
+                            'key' => $date->toDateString(),
+                            'label' => $date->format('d/m'),
+                        ];
+                    }),
+            ],
+            'year' => [
+                $selectedYearDate->copy()->startOfYear(),
+                $selectedYearDate->copy()->endOfYear()->endOfDay(),
+                'năm '.$selectedYearDate->format('Y'),
+                collect(range(1, 12))
+                    ->map(function (int $month) use ($selectedYearDate): array {
+                        $date = $selectedYearDate->copy()->month($month)->startOfMonth();
+
+                        return [
+                            'key' => $date->format('Y-m'),
+                            'label' => 'T'.$month,
+                        ];
+                    }),
+            ],
+        };
+
+        $revenueByDate = Order::query()
+            ->where('payment_status', 'PAID')
+            ->where('order_status', '!=', 'CANCELLED')
+            ->whereBetween('created_at', [$periodStart, $periodEnd])
+            ->selectRaw('DATE(created_at) as revenue_date, SUM(total_amount) as revenue')
+            ->groupByRaw('DATE(created_at)')
+            ->get()
+            ->keyBy('revenue_date');
+
+        $revenueReport = $revenueBuckets
+            ->map(function (array $bucket) use ($reportPeriod, $revenueByDate): array {
+                if ($reportPeriod === 'year') {
+                    $revenue = $revenueByDate
+                        ->filter(static fn (object $dailyRevenue): bool => substr($dailyRevenue->revenue_date, 0, 7) === $bucket['key'])
+                        ->sum('revenue');
+                } else {
+                    $revenue = $revenueByDate->get($bucket['key'])?->revenue ?? 0;
+                }
 
                 return [
-                    'label' => 'T'.$month->month,
+                    'label' => $bucket['label'],
                     'revenue' => (float) $revenue,
-                    'orders' => $orders,
                 ];
             });
+
+        $revenueTotal = (float) $revenueReport->sum('revenue');
+        $bestSellingStart = $reportingNow->copy()->startOfDay()->subDays(29);
+        $bestSellingProducts = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->where('orders.payment_status', 'PAID')
+            ->where('orders.order_status', '!=', 'CANCELLED')
+            ->whereBetween('orders.created_at', [$bestSellingStart, $reportingNow])
+            ->select('products.id', 'products.name')
+            ->selectRaw('SUM(order_items.quantity) as quantity_sold')
+            ->selectRaw('SUM(order_items.subtotal) as revenue')
+            ->groupBy('products.id', 'products.name')
+            ->orderByDesc('quantity_sold')
+            ->orderBy('products.name')
+            ->limit(5)
+            ->get();
 
         $orderStatusCounts = collect([
             'PENDING',
@@ -110,11 +190,19 @@ class DashboardController extends Controller
                 ->get(),
             'lowStock' => Inventory::query()
                 ->with('variant.product')
-                ->whereColumn('quantity', '<=', 'reserved_quantity')
-                ->orderBy('quantity')
-                ->limit(5)
+                ->whereRaw('(quantity - reserved_quantity) <= ?', [self::LOW_STOCK_THRESHOLD])
+                ->orderByRaw('(quantity - reserved_quantity) asc')
+                ->limit(10)
                 ->get(),
-            'monthlyRevenue' => $monthlyRevenue,
+            'lowStockThreshold' => self::LOW_STOCK_THRESHOLD,
+            'reportPeriod' => $reportPeriod,
+            'selectedDay' => $selectedDay,
+            'selectedMonth' => $selectedMonth,
+            'selectedYear' => $selectedYear,
+            'revenueReportLabel' => $revenueReportLabel,
+            'revenueReport' => $revenueReport,
+            'revenueTotal' => $revenueTotal,
+            'bestSellingProducts' => $bestSellingProducts,
             'orderStatusCounts' => $orderStatusCounts,
         ]);
     }

@@ -398,7 +398,7 @@
                                 <div class="ms-4 mt-3 p-3 rounded-3 border border-primary-subtle bg-white">
                                     <div class="d-flex align-items-center gap-2 mb-1">
                                         <i class="bi bi-shop text-primary"></i>
-                                        <strong class="small text-dark">Phản hồi từ cửa hàng</strong>
+                                        <strong class="small text-dark">Phản hồi từ quản trị viên</strong>
                                     </div>
                                     <p class="mb-0 text-secondary small">{{ $review->admin_reply }}</p>
                                 </div>

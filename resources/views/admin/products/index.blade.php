@@ -40,7 +40,12 @@
                                     @endif
                                 </div>
                             </td>
-                            <td><strong>{{ $product->name }}</strong></td>
+                            <td>
+                                <strong>{{ $product->name }}</strong>
+                                @if ($product->is_featured)
+                                    <span class="badge text-bg-warning ms-1">Nổi bật</span>
+                                @endif
+                            </td>
                             <td>{{ $product->category->name }}</td>
                             <td>{{ $product->brand?->name ?? '—' }}</td>
                             <td><span class="badge {{ $product->status ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $product->status ? 'Đang bán' : 'Đã ẩn' }}</span></td>

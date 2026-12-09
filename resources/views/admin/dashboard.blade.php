@@ -46,13 +46,52 @@
         @endforeach
     </div>
 
+    <section class="admin-panel mb-4">
+        <div class="admin-panel-heading">
+            <div>
+                <h2>Chọn kỳ doanh thu</h2>
+                <p>Chọn ngày, tháng hoặc năm để xem báo cáo tương ứng.</p>
+            </div>
+        </div>
+        <div class="row g-3">
+            <form class="col-12 col-md-4" action="{{ route('admin.dashboard') }}" method="GET">
+                <input type="hidden" name="period" value="day">
+                <label class="form-label" for="revenue-day">Doanh thu ngày</label>
+                <div class="input-group">
+                    <input class="form-control" id="revenue-day" name="day" type="date" value="{{ $selectedDay }}" required>
+                    <button class="btn btn-outline-primary" type="submit">Xem ngày</button>
+                </div>
+            </form>
+            <form class="col-12 col-md-4" action="{{ route('admin.dashboard') }}" method="GET">
+                <input type="hidden" name="period" value="month">
+                <label class="form-label" for="revenue-month">Doanh thu tháng</label>
+                <div class="input-group">
+                    <input class="form-control" id="revenue-month" name="month" type="month" value="{{ $selectedMonth }}" required>
+                    <button class="btn btn-outline-primary" type="submit">Xem tháng</button>
+                </div>
+            </form>
+            <form class="col-12 col-md-4" action="{{ route('admin.dashboard') }}" method="GET">
+                <input type="hidden" name="period" value="year">
+                <label class="form-label" for="revenue-year">Doanh thu năm</label>
+                <div class="input-group">
+                    <input class="form-control" id="revenue-year" name="year" type="number" min="2000" max="2100" step="1" value="{{ $selectedYear }}" required>
+                    <button class="btn btn-outline-primary" type="submit">Xem năm</button>
+                </div>
+            </form>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <span class="fw-semibold">Tổng doanh thu {{ $revenueReportLabel }}</span>
+            <strong class="text-primary">{{ number_format($revenueTotal, 0, ',', '.') }} ₫</strong>
+        </div>
+    </section>
+
     <div class="row g-4 mb-4">
         <section class="col-12 col-xl-8">
             <div class="admin-panel h-100">
                 <div class="admin-panel-heading">
                     <div>
-                        <h2>Doanh thu 6 tháng gần nhất</h2>
-                        <p>Doanh thu đơn hàng đã thanh toán</p>
+                        <h2>Doanh thu {{ $revenueReportLabel }}</h2>
+                        <p>Đơn đã thanh toán, không tính đơn hủy</p>
                     </div>
                 </div>
                 <div class="admin-chart-wrap">
@@ -119,7 +158,7 @@
                 <div class="admin-panel-heading">
                     <div>
                         <h2>Cần chú ý</h2>
-                        <p>Dữ liệu tồn kho hiện tại</p>
+                        <p>Số lượng khả dụng không vượt quá {{ $lowStockThreshold }} sản phẩm</p>
                     </div>
                     @if (auth()->user()->hasPermission('manage_inventory'))
                         <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.inventory.index') }}">Tồn kho</a>
@@ -132,12 +171,12 @@
                             <strong>{{ $inventory->variant->product->name }}</strong>
                             <small>{{ $inventory->variant->variant_name }} · {{ $inventory->variant->sku }}</small>
                         </span>
-                        <b>{{ $inventory->quantity - $inventory->reserved_quantity }}</b>
+                        <b>{{ max(0, $inventory->quantity - $inventory->reserved_quantity) }}</b>
                     </div>
                 @empty
                     <div class="admin-empty-note">
                         <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                        <span>Không có biến thể nào đang hết hàng.</span>
+                        <span>Không có sản phẩm nào dưới ngưỡng tồn kho thấp.</span>
                     </div>
                 @endforelse
                 <div class="admin-review-notice">
@@ -151,10 +190,60 @@
         </aside>
     </div>
 
+    <div class="row g-4 mb-4">
+        <section class="col-12 col-xl-6">
+            <div class="admin-panel h-100">
+                <div class="admin-panel-heading">
+                    <div>
+                        <h2>Chi tiết doanh thu {{ $revenueReportLabel }}</h2>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle mb-0">
+                        <thead><tr><th>{{ $reportPeriod === 'year' ? 'Tháng' : 'Ngày' }}</th><th class="text-end">Doanh thu</th></tr></thead>
+                        <tbody>
+                            @foreach ($revenueReport as $periodRevenue)
+                                <tr>
+                                    <td>{{ $periodRevenue['label'] }}</td>
+                                    <td class="text-end fw-semibold">{{ number_format($periodRevenue['revenue'], 0, ',', '.') }} ₫</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section class="col-12 col-xl-6">
+            <div class="admin-panel h-100">
+                <div class="admin-panel-heading">
+                    <div>
+                        <h2>Sản phẩm bán chạy</h2>
+                        <p>Top 5 theo số lượng trong 30 ngày gần nhất</p>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle mb-0">
+                        <thead><tr><th>Sản phẩm</th><th class="text-end">Đã bán</th><th class="text-end">Doanh thu</th></tr></thead>
+                        <tbody>
+                            @forelse ($bestSellingProducts as $product)
+                                <tr>
+                                    <td>{{ $product->name }}</td>
+                                    <td class="text-end">{{ number_format((int) $product->quantity_sold) }}</td>
+                                    <td class="text-end fw-semibold">{{ number_format((float) $product->revenue, 0, ',', '.') }} ₫</td>
+                                </tr>
+                            @empty
+                                <tr><td class="text-center text-secondary py-4" colspan="3">Chưa có sản phẩm bán ra trong 30 ngày gần nhất.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+
     @php
-        $chartLabels = $monthlyRevenue->pluck('label')->values();
-        $chartRevenue = $monthlyRevenue->pluck('revenue')->values();
-        $chartOrders = $monthlyRevenue->pluck('orders')->values();
+        $chartLabels = $revenueReport->pluck('label')->values();
+        $chartRevenue = $revenueReport->pluck('revenue')->values();
         $chartStatuses = $orderStatusCounts->values();
     @endphp
 
@@ -162,7 +251,6 @@
         document.addEventListener('DOMContentLoaded', function () {
             const labels = @json($chartLabels);
             const revenue = @json($chartRevenue);
-            const orders = @json($chartOrders);
             const statusValues = @json($chartStatuses);
             const statusColors = ['#f59e0b', '#38bdf8', '#6366f1', '#22c55e', '#ef4444'];
 

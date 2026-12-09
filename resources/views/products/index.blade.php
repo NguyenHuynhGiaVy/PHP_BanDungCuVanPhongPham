@@ -65,7 +65,7 @@ $pageTitle = $category?->name
                     <div class="store-filter-sidebar">
                         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                             <h2 class="h5 mb-0 fw-bold text-dark"><i class="bi bi-filter-square text-primary me-1"></i> Bộ Lọc</h2>
-                            <a href="{{ $category ? route('products.category', $category) : route($listingRoute) }}" class="text-muted small text-decoration-none hover-primary">Xóa tất cả</a>
+                            <a href="{{ $routeCategory ? route('products.category', $routeCategory) : route($listingRoute) }}" class="text-muted small text-decoration-none hover-primary">Xóa tất cả</a>
                         </div>
 
                         @if ($errors->any())
@@ -78,13 +78,36 @@ $pageTitle = $category?->name
                         </div>
                         @endif
 
-                        <form action="{{ $category ? route('products.category', $category) : route($listingRoute) }}" method="GET" data-product-filter-form id="main-filter-form">
+                        <form action="{{ route($listingRoute) }}" method="GET" data-product-filter-form id="main-filter-form">
                             <!-- Tìm kiếm -->
                             <div class="store-filter-group">
                                 <label class="form-label small fw-semibold" for="filter-search">Tìm sản phẩm</label>
-                                <div class="input-group input-group-sm">
-                                    <input class="form-control" id="filter-search" name="q" type="search" value="{{ $filters['q'] ?? '' }}" placeholder="Tên sản phẩm...">
-                                    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
+                                <div
+                                    class="store-search-wrapper"
+                                    data-product-search
+                                    data-suggestions-url="{{ route('search.suggestions') }}">
+                                    <div class="input-group input-group-sm">
+                                        <input
+                                            class="form-control"
+                                            id="filter-search"
+                                            name="q"
+                                            type="search"
+                                            value="{{ $filters['q'] ?? '' }}"
+                                            placeholder="Tên sản phẩm..."
+                                            autocomplete="off"
+                                            aria-autocomplete="list"
+                                            aria-controls="filter-search-suggestions"
+                                            aria-expanded="false">
+                                        <button class="btn btn-primary" type="submit" aria-label="Tìm kiếm">
+                                            <i class="bi bi-search" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                    <div
+                                        class="store-search-suggestions d-none"
+                                        id="filter-search-suggestions"
+                                        data-product-search-suggestions
+                                        role="listbox"
+                                        aria-label="Gợi ý sản phẩm"></div>
                                 </div>
                             </div>
 
@@ -95,7 +118,7 @@ $pageTitle = $category?->name
                                 </div>
                                 <div class="collapse show" id="filter-sort">
                                     <div class="store-filter-body">
-                                        <select class="form-select form-select-sm" name="sort" onchange="this.form.submit()">
+                                        <select class="form-select form-select-sm" name="sort">
                                             <option value="newest" @selected(($filters['sort'] ?? 'newest' )==='newest' )>Mới nhất</option>
                                             <option value="price_asc" @selected(($filters['sort'] ?? '' )==='price_asc' )>Giá tăng dần</option>
                                             <option value="price_desc" @selected(($filters['sort'] ?? '' )==='price_desc' )>Giá giảm dần</option>
@@ -105,7 +128,20 @@ $pageTitle = $category?->name
                                 </div>
                             </div>
 
-                            <!-- 2. Nhãn hàng -->
+                            <!-- 2. Danh mục -->
+                            <div class="store-filter-group">
+                                <label class="form-label small fw-semibold" for="filter-category">Danh mục</label>
+                                <select class="form-select form-select-sm" id="filter-category" name="category">
+                                    <option value="">Tất cả danh mục</option>
+                                    @foreach ($categories as $filterCategory)
+                                    <option value="{{ $filterCategory->id }}" @selected((string) ($category?->id ?? $filters['category'] ?? '') === (string) $filterCategory->id)>
+                                        {{ $filterCategory->name }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <!-- 3. Nhãn hàng -->
                             <div class="store-filter-group">
                                 <div class="store-filter-title" data-bs-toggle="collapse" data-bs-target="#filter-brand" role="button" aria-expanded="true">
                                     <span><i class="bi bi-bookmark me-1 text-muted"></i> Nhãn hàng</span> <i class="bi bi-chevron-down"></i>
@@ -114,7 +150,7 @@ $pageTitle = $category?->name
                                     <div class="store-filter-body">
                                         @foreach ($brands as $brand)
                                         <label class="store-filter-checkbox">
-                                            <input type="radio" name="brand" value="{{ $brand->id }}" @checked((string) ($filters['brand'] ?? '' )===(string) $brand->id) onchange="this.form.submit()">
+                                            <input type="radio" name="brand" value="{{ $brand->id }}" @checked((string) ($filters['brand'] ?? '' )===(string) $brand->id)>
                                             <span class="checkbox-label">{{ $brand->name }}</span>
                                         </label>
                                         @endforeach
@@ -122,7 +158,18 @@ $pageTitle = $category?->name
                                 </div>
                             </div>
 
-                            <!-- 3. Lọc giá -->
+                            <!-- 4. Tình trạng tồn kho -->
+                            <div class="store-filter-group">
+                                <label class="form-label small fw-semibold" for="filter-stock-status">Tình trạng tồn kho</label>
+                                <select class="form-select form-select-sm" id="filter-stock-status" name="stock_status">
+                                    <option value="">Tất cả tình trạng</option>
+                                    <option value="in_stock" @selected(($filters['stock_status'] ?? '') === 'in_stock')>Còn hàng</option>
+                                    <option value="out_of_stock" @selected(($filters['stock_status'] ?? '') === 'out_of_stock')>Hết hàng</option>
+                                    <option value="untracked" @selected(($filters['stock_status'] ?? '') === 'untracked')>Chưa cập nhật tồn kho</option>
+                                </select>
+                            </div>
+
+                            <!-- 5. Lọc giá -->
                             <div class="store-filter-group border-0">
                                 <div class="store-filter-title" data-bs-toggle="collapse" data-bs-target="#filter-price" role="button" aria-expanded="true">
                                     <span><i class="bi bi-tags me-1 text-muted"></i> Lọc giá</span> <i class="bi bi-chevron-down"></i>
@@ -161,9 +208,11 @@ $pageTitle = $category?->name
                                 </div>
                             </div>
 
-                            <!-- Nút Áp dụng cho Mobile -->
-                            <div class="d-lg-none mt-3">
-                                <button class="btn btn-primary w-100" type="submit">Áp dụng bộ lọc</button>
+                            <div class="mt-3">
+                                <button class="btn btn-primary w-100" type="submit" data-filter-submit>
+                                    <span data-filter-submit-label>Áp dụng bộ lọc</span>
+                                </button>
+                                <span class="visually-hidden" role="status" aria-live="polite" data-filter-loading-status></span>
                             </div>
                         </form>
 

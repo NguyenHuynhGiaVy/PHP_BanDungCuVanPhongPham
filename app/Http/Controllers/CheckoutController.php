@@ -7,6 +7,7 @@ use App\Actions\CreateMockOrder;
 use App\Http\Requests\CheckoutRequest;
 use App\Models\Coupon;
 use App\Models\Order;
+use App\Notifications\OrderEmailNotification;
 use App\Services\VNPayService;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
@@ -105,6 +106,7 @@ class CheckoutController extends Controller
         VNPayService $vnPayService,
     ): RedirectResponse {
         $order = $createMockOrder->handle($request->user(), $request->validated());
+        $request->user()->notify(new OrderEmailNotification($order));
 
         if ($order->payment_method === 'VNPAY') {
             $paymentUrl = $vnPayService->createPaymentUrl($order);
@@ -140,10 +142,12 @@ class CheckoutController extends Controller
         }
 
         if ($isValidSignature && $responseCode === '00') {
-            $order->update([
-                'payment_status' => 'PAID',
-                'order_status' => 'PROCESSING',
-            ]);
+            $order->transitionStatusTo(
+                'PROCESSING',
+                null,
+                'Thanh toán VNPay thành công.',
+                ['payment_status' => 'PAID'],
+            );
 
             $order->payments()->latest('id')->first()?->update([
                 'status' => 'SUCCESS',

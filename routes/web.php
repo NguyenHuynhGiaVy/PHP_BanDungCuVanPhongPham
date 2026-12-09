@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AddressBookController;
+use App\Http\Controllers\Admin\ActivityLogController as AdminActivityLogController;
 use App\Http\Controllers\Admin\BrandController as AdminBrandController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CouponController as AdminCouponController;
@@ -35,6 +36,7 @@ Route::get('/', HomeController::class)->name('home');
 Route::get('/gioi-thieu', [PageController::class, 'about'])->name('about');
 Route::get('/lien-he', [PageController::class, 'contact'])->name('contact');
 Route::post('/lien-he', [PageController::class, 'sendContact'])->name('contact.send');
+Route::get('/search/suggestions', [ProductController::class, 'suggestions'])->name('search.suggestions');
 Route::get('/search', [ProductController::class, 'index'])->name('search');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/category/{category:slug}', [ProductController::class, 'category'])
@@ -103,6 +105,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'admin'])
     ->group(function (): void {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
+        Route::get('activity-logs', [AdminActivityLogController::class, 'index'])->name('activity-logs.index');
         Route::get('/dashboard/export-excel', [AdminDashboardController::class, 'exportExcel'])
             ->middleware('permission:view_dashboard')
             ->name('dashboard.export-excel');
@@ -135,6 +138,7 @@ Route::prefix('admin')
             Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
             Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
             Route::patch('orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status.update');
+            Route::patch('orders/{order}/shipping', [AdminOrderController::class, 'updateShipping'])->name('orders.shipping.update');
         });
 
         Route::middleware('permission:manage_customers')->group(function (): void {

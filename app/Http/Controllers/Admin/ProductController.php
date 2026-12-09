@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveProductRequest;
+use App\Models\AdminActivityLog;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Inventory;
@@ -61,8 +62,9 @@ class ProductController extends Controller
     public function store(SaveProductRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $actorId = (int) $request->user()->getAuthIdentifier();
 
-        DB::transaction(function () use ($request, $validated): void {
+        DB::transaction(function () use ($request, $validated, $actorId): void {
             $product = Product::query()->create([
                 'category_id' => $validated['category_id'],
                 'brand_id' => $validated['brand_id'] ?? null,
@@ -70,6 +72,7 @@ class ProductController extends Controller
                 'slug' => $validated['slug'],
                 'description' => $validated['description'] ?? null,
                 'status' => $validated['status'],
+                'is_featured' => $validated['is_featured'] ?? false,
             ]);
 
             foreach ($validated['variants'] as $variantInput) {
@@ -88,6 +91,15 @@ class ProductController extends Controller
 
             $this->storeProductImages($request, $product);
 
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.created',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+                'description' => 'Thêm sản phẩm "'.$product->name.'".',
+                'created_at' => now(),
+            ]);
         });
 
         return redirect()->route('admin.products.index')->with('status', 'Sản phẩm và các biến thể đã được tạo.');
@@ -110,8 +122,9 @@ class ProductController extends Controller
     public function update(SaveProductRequest $request, Product $product): RedirectResponse
     {
         $validated = $request->validated();
+        $actorId = (int) $request->user()->getAuthIdentifier();
 
-        DB::transaction(function () use ($request, $product, $validated): void {
+        DB::transaction(function () use ($request, $product, $validated, $actorId): void {
             $product->update([
                 'category_id' => $validated['category_id'],
                 'brand_id' => $validated['brand_id'] ?? null,
@@ -119,6 +132,7 @@ class ProductController extends Controller
                 'slug' => $validated['slug'],
                 'description' => $validated['description'] ?? null,
                 'status' => $validated['status'],
+                'is_featured' => $validated['is_featured'] ?? false,
             ]);
 
             $variant = $product->variants()->orderBy('id')->lockForUpdate()->first();
@@ -136,12 +150,22 @@ class ProductController extends Controller
             }
 
             $this->storeProductImages($request, $product);
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.updated',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+                'description' => 'Cập nhật thông tin sản phẩm "'.$product->name.'".',
+                'created_at' => now(),
+            ]);
         });
 
         return redirect()->route('admin.products.index')->with('status', 'Thông tin sản phẩm đã được cập nhật.');
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Request $request, Product $product): RedirectResponse
     {
         $hasOrderHistory = $product->variants()->whereHas('orderItems')->exists();
         $hasInventoryHistory = $product->variants()->whereHas('inventoryTransactions')->exists();
@@ -152,7 +176,11 @@ class ProductController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($product): void {
+        $actorId = (int) $request->user()->getAuthIdentifier();
+        $productId = $product->id;
+        $productName = $product->name;
+
+        DB::transaction(function () use ($product, $productId, $productName, $actorId): void {
             $product->load(['images', 'variants']);
 
             foreach ($product->images as $image) {
@@ -170,6 +198,16 @@ class ProductController extends Controller
             }
 
             $product->delete();
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'product.deleted',
+                'subject_type' => 'product',
+                'subject_id' => $productId,
+                'subject_label' => $productName,
+                'description' => 'Xóa sản phẩm "'.$productName.'".',
+                'created_at' => now(),
+            ]);
         });
 
         return redirect()->route('admin.products.index')->with('status', 'Sản phẩm đã được xóa.');

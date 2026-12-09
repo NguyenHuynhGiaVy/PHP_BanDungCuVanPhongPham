@@ -70,6 +70,15 @@
         </nav>
     @endif
 
+    @if (auth()->user()->hasPermission('manage_products') || auth()->user()->hasPermission('manage_orders'))
+        <span class="admin-nav-label">NHẬT KÝ</span>
+        <nav class="admin-nav" aria-label="Điều hướng nhật ký">
+            <a class="{{ request()->routeIs('admin.activity-logs.*') ? 'active' : '' }}" href="{{ route('admin.activity-logs.index') }}">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>Lịch sử thao tác
+            </a>
+        </nav>
+    @endif
+
     @if (auth()->user()->hasPermission('manage_staff') || auth()->user()->hasPermission('manage_permissions'))
         <span class="admin-nav-label">HỆ THỐNG & PHÂN QUYỀN</span>
         <nav class="admin-nav" aria-label="Điều hướng hệ thống">

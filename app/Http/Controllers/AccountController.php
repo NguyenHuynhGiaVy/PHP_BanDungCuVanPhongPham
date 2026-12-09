@@ -13,12 +13,19 @@ class AccountController extends Controller
     public function show(Request $request): View
     {
         $user = $request->user();
+        $notifications = $user->notifications()->latest()->limit(10)->get();
+
+        foreach ($notifications as $notification) {
+            if ($notification->read_at === null) {
+                $notification->markAsRead();
+            }
+        }
 
         return view('account.show', [
             'user' => $user,
             'recentOrders' => $user->orders()->latest()->limit(5)->get(),
             'addresses' => $user->addresses()->latest()->get(),
-            'notifications' => $user->notifications()->latest()->limit(10)->get(),
+            'notifications' => $notifications,
             'claimedCouponIds' => $user->coupons()->wherePivotNotNull('claimed_at')->pluck('coupons.id')->all(),
         ]);
     }

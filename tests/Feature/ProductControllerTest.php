@@ -82,10 +82,125 @@ class ProductControllerTest extends TestCase
         $response->assertSee('data-bs-target="#product-filters"', false);
         $response->assertSee('class="offcanvas-lg offcanvas-start store-filter-offcanvas"', false);
         $response->assertSee('data-product-filter-form', false);
+        $response->assertSee('data-product-search', false);
+        $response->assertSee('name="category"', false);
+        $response->assertSee('name="brand"', false);
+        $response->assertSee('name="stock_status"', false);
         $response->assertSee('id="filter-search"', false);
         $response->assertSee('name="q"', false);
         $response->assertSee('aria-live="polite"', false);
         $response->assertSee('data-filter-loading-status', false);
+    }
+
+    public function test_product_filters_combine_category_brand_price_and_inventory_status(): void
+    {
+        $categoryId = $this->createCategory('Writing supplies', 'writing-supplies');
+        $otherCategoryId = $this->createCategory('Paper products', 'paper-products');
+        $brandId = $this->createBrand('Brand One', 'brand-one');
+        $otherBrandId = $this->createBrand('Brand Two', 'brand-two');
+
+        $availableProductId = $this->createProduct('Matching available product', 'matching-available', $categoryId, $brandId);
+        $availableVariantId = $this->createVariant($availableProductId, 'MATCH-AVAILABLE', 'Standard', 15000);
+        $this->createInventory($availableVariantId, 10, 2);
+
+        $otherCategoryProductId = $this->createProduct('Other category product', 'other-category-product', $otherCategoryId, $brandId);
+        $otherCategoryVariantId = $this->createVariant($otherCategoryProductId, 'OTHER-CATEGORY', 'Standard', 15000);
+        $this->createInventory($otherCategoryVariantId, 10);
+
+        $otherBrandProductId = $this->createProduct('Other brand product', 'other-brand-product', $categoryId, $otherBrandId);
+        $otherBrandVariantId = $this->createVariant($otherBrandProductId, 'OTHER-BRAND', 'Standard', 15000);
+        $this->createInventory($otherBrandVariantId, 10);
+
+        $outsidePriceProductId = $this->createProduct('Outside price product', 'outside-price-product', $categoryId, $brandId);
+        $outsidePriceVariantId = $this->createVariant($outsidePriceProductId, 'OUTSIDE-PRICE', 'Standard', 60000);
+        $this->createInventory($outsidePriceVariantId, 10);
+
+        $splitInventoryProductId = $this->createProduct('Split price and stock product', 'split-price-stock-product', $categoryId, $brandId);
+        $outOfRangeAvailableVariantId = $this->createVariant($splitInventoryProductId, 'SPLIT-AVAILABLE', 'Available', 60000);
+        $this->createInventory($outOfRangeAvailableVariantId, 10);
+        $inRangeOutOfStockVariantId = $this->createVariant($splitInventoryProductId, 'SPLIT-OUT-OF-STOCK', 'Out of stock', 15000);
+        $this->createInventory($inRangeOutOfStockVariantId, 0);
+
+        $outOfStockProductId = $this->createProduct('Out of stock product', 'out-of-stock-product', $categoryId, $brandId);
+        $outOfStockVariantId = $this->createVariant($outOfStockProductId, 'OUT-OF-STOCK', 'Standard', 15000);
+        $this->createInventory($outOfStockVariantId, 5, 5);
+
+        $untrackedProductId = $this->createProduct('Untracked product', 'untracked-product', $categoryId, $brandId);
+        $this->createVariant($untrackedProductId, 'UNTRACKED', 'Standard', 15000);
+
+        $filters = [
+            'category' => $categoryId,
+            'brand' => $brandId,
+            'min_price' => 10000,
+            'max_price' => 20000,
+        ];
+
+        $this->get(route('products.index', [...$filters, 'stock_status' => 'in_stock']))
+            ->assertOk()
+            ->assertSee('Matching available product')
+            ->assertDontSee('Other category product')
+            ->assertDontSee('Other brand product')
+            ->assertDontSee('Outside price product')
+            ->assertDontSee('Split price and stock product')
+            ->assertDontSee('Out of stock product')
+            ->assertDontSee('Untracked product');
+
+        $this->get(route('products.index', [...$filters, 'stock_status' => 'out_of_stock']))
+            ->assertOk()
+            ->assertSee('Out of stock product')
+            ->assertDontSee('Matching available product')
+            ->assertDontSee('Untracked product');
+
+        $this->get(route('products.index', [...$filters, 'stock_status' => 'untracked']))
+            ->assertOk()
+            ->assertSee('Untracked product')
+            ->assertDontSee('Matching available product')
+            ->assertDontSee('Out of stock product');
+    }
+
+    public function test_search_finds_products_with_a_single_character_typo(): void
+    {
+        $categoryId = $this->createCategory('Stationery', 'stationery');
+        $brandId = $this->createBrand('Paper Goods', 'paper-goods');
+        $productId = $this->createProduct('Pencil case', 'pencil-case', $categoryId, $brandId);
+        $this->createVariant($productId, 'PENCIL-CASE', 'Blue', 12000);
+
+        $this->get(route('search', ['q' => 'Pencal case']))
+            ->assertOk()
+            ->assertSee('Pencil case');
+    }
+
+    public function test_search_suggestions_only_return_active_products_and_public_fields(): void
+    {
+        $categoryId = $this->createCategory('Stationery', 'stationery');
+        $brandId = $this->createBrand('Paper Goods', 'paper-goods');
+        $activeProductId = $this->createProduct('Pencil case', 'pencil-case', $categoryId, $brandId);
+        $this->createVariant($activeProductId, 'PENCIL-CASE', 'Blue', 12000);
+        $hiddenProductId = $this->createProduct('Pencil case hidden', 'pencil-case-hidden', $categoryId, $brandId, 0);
+        $this->createVariant($hiddenProductId, 'PENCIL-HIDDEN', 'Red', 13000);
+        $inactiveCategoryId = $this->createCategory('Hidden stationery', 'hidden-stationery', 0);
+        $hiddenCategoryProductId = $this->createProduct('Pencil hidden category', 'pencil-hidden-category', $inactiveCategoryId, $brandId);
+        $this->createVariant($hiddenCategoryProductId, 'PENCIL-HIDDEN-CATEGORY', 'Green', 14000);
+        $inactiveVariantProductId = $this->createProduct('Pencil hidden variant', 'pencil-hidden-variant', $categoryId, $brandId);
+        $inactiveVariantId = $this->createVariant($inactiveVariantProductId, 'PENCIL-HIDDEN-VARIANT', 'Black', 15000);
+        DB::table('product_variants')->where('id', $inactiveVariantId)->update(['status' => 0]);
+
+        $response = $this->getJson(route('search.suggestions', ['q' => 'Pencal']));
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'suggestions')
+            ->assertJsonPath('suggestions.0.name', 'Pencil case')
+            ->assertJsonPath('suggestions.0.url', route('products.show', 'pencil-case'))
+            ->assertJsonPath('suggestions.0.brand', 'Paper Goods')
+            ->assertJsonPath('suggestions.0.price', 12000);
+        $this->assertSame(
+            ['name', 'url', 'image', 'brand', 'price'],
+            array_keys($response->json('suggestions.0'))
+        );
+
+        $this->getJson(route('search.suggestions', ['q' => 'P']))
+            ->assertOk()
+            ->assertExactJson(['suggestions' => []]);
     }
 
     public function test_invalid_filters_and_inactive_catalog_records_are_rejected(): void
@@ -104,6 +219,10 @@ class ProductControllerTest extends TestCase
         $this->get(route('products.index', ['brand' => $inactiveBrandId]))
             ->assertRedirect()
             ->assertSessionHasErrors('brand');
+
+        $this->get(route('products.index', ['category' => $inactiveCategoryId]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('category');
     }
 
     public function test_product_detail_shows_gallery_variants_inventory_reviews_and_related_products(): void
@@ -148,6 +267,9 @@ class ProductControllerTest extends TestCase
         ]);
 
         $this->createApprovedReview($productId, $variantId);
+        DB::table('reviews')
+            ->where('product_id', $productId)
+            ->update(['admin_reply' => 'Cảm ơn bạn đã chia sẻ đánh giá.']);
 
         $relatedProductId = $this->createProduct('Bút mực tím', 'but-muc-tim', $categoryId, $brandId);
         $this->createVariant($relatedProductId, 'BUT-MUC-TIM', 'Ngòi 0.5 mm', 11000);
@@ -163,6 +285,11 @@ class ProductControllerTest extends TestCase
         $response->assertSee('data-gallery-thumbnail', false);
         $response->assertSee('images/products/but-bi-main.jpg');
         $response->assertSee('Khách hàng thử nghiệm');
+        $response->assertSeeInOrder([
+            'Sản phẩm tốt.',
+            'Phản hồi từ quản trị viên',
+            'Cảm ơn bạn đã chia sẻ đánh giá.',
+        ]);
         $response->assertSee('Bút mực tím');
         $response->assertSee(route('cart.items.store'), false);
         $response->assertSee('name="variant_id"', false);
@@ -305,6 +432,17 @@ class ProductControllerTest extends TestCase
             'price' => $price,
             'compare_price' => $comparePrice,
             'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function createInventory(int $variantId, int $quantity, int $reservedQuantity = 0): void
+    {
+        DB::table('inventory')->insert([
+            'variant_id' => $variantId,
+            'quantity' => $quantity,
+            'reserved_quantity' => $reservedQuantity,
             'created_at' => now(),
             'updated_at' => now(),
         ]);

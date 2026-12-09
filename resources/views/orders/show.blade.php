@@ -62,6 +62,13 @@
                 'CANCELLED' => 'Đã hủy',
                 default => $order->order_status,
             };
+            $orderStatusLabels = [
+                'DELIVERED' => 'Đã nhận hàng',
+                'SHIPPED' => 'Đang giao hàng',
+                'PROCESSING' => 'Đang xử lý',
+                'PENDING' => 'Chờ xác nhận',
+                'CANCELLED' => 'Đã hủy',
+            ];
         @endphp
 
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -123,12 +130,18 @@
                             <div class="mt-4 pt-2">
                                 <div class="d-flex justify-content-between text-muted mb-2 small">
                                     <span>Tạm tính</span>
-                                    <span class="text-dark fw-semibold">{{ number_format((float) $order->total_amount, 0, ',', '.') }} ₫</span>
+                                    <span class="text-dark fw-semibold">{{ number_format((float) $order->subtotal, 0, ',', '.') }} ₫</span>
                                 </div>
                                 <div class="d-flex justify-content-between text-muted mb-3 small">
                                     <span>Phí giao hàng</span>
-                                    <span class="text-success fw-semibold">Miễn phí</span>
+                                    <span class="text-dark fw-semibold">{{ (float) $order->shipping_fee > 0 ? number_format((float) $order->shipping_fee, 0, ',', '.').' ₫' : 'Miễn phí' }}</span>
                                 </div>
+                                @if ((float) $order->discount_amount > 0)
+                                    <div class="d-flex justify-content-between text-muted mb-3 small">
+                                        <span>Giảm giá</span>
+                                        <span class="text-success fw-semibold">-{{ number_format((float) $order->discount_amount, 0, ',', '.') }} ₫</span>
+                                    </div>
+                                @endif
                                 <div class="d-flex justify-content-between align-items-center pt-3 border-top">
                                     <span class="fw-bold fs-6">Tổng thanh toán:</span>
                                     <span class="fw-bolder fs-4 text-primary">{{ number_format((float) $order->total_amount, 0, ',', '.') }} ₫</span>
@@ -153,6 +166,20 @@
                             <p class="text-secondary small mb-0"><i class="bi bi-house me-1"></i> {{ $order->shipping_address }}</p>
                         </div>
 
+                        <div class="bg-white rounded-4 shadow-sm border p-4 mb-4">
+                            <h2 class="h6 fw-bold mb-3 d-flex align-items-center text-dark">
+                                <i class="bi bi-truck text-primary me-2"></i> Thông tin vận chuyển
+                            </h2>
+                            <dl class="row mb-0 small">
+                                <dt class="col-6 text-secondary">Đơn vị vận chuyển</dt>
+                                <dd class="col-6 text-end">{{ $order->shipping_carrier ?: 'Đang cập nhật' }}</dd>
+                                <dt class="col-6 text-secondary">Mã vận đơn</dt>
+                                <dd class="col-6 text-end">{{ $order->tracking_number ?: 'Đang cập nhật' }}</dd>
+                                <dt class="col-6 text-secondary">Ngày dự kiến nhận</dt>
+                                <dd class="col-6 text-end">{{ $order->estimated_delivery_date?->format('d/m/Y') ?: 'Đang cập nhật' }}</dd>
+                            </dl>
+                        </div>
+
                         <div class="bg-white rounded-4 shadow-sm border p-4">
                             <h2 class="h6 fw-bold mb-3 d-flex align-items-center text-dark">
                                 <i class="bi bi-credit-card-2-front-fill text-primary me-2"></i> Phương thức thanh toán
@@ -171,6 +198,24 @@
                             <p class="text-muted small mb-0">
                                 <i class="bi bi-info-circle me-1"></i> Mọi thắc mắc về đơn hàng, vui lòng liên hệ hotline hỗ trợ.
                             </p>
+                        </div>
+                        <div class="bg-white rounded-4 shadow-sm border p-4 mb-4">
+                            <h2 class="h6 fw-bold mb-3 d-flex align-items-center text-dark">
+                                <i class="bi bi-clock-history text-primary me-2"></i> Lịch sử trạng thái
+                            </h2>
+                            <div class="list-group list-group-flush">
+                                @forelse ($order->statusHistories as $history)
+                                    <div class="list-group-item px-0">
+                                        <strong>{{ $history->previous_status === null ? 'Khởi tạo' : ($orderStatusLabels[$history->previous_status] ?? $history->previous_status) }} → {{ $orderStatusLabels[$history->new_status] ?? $history->new_status }}</strong>
+                                        <small class="d-block text-muted">{{ $history->changed_at->format('d/m/Y H:i:s') }} · {{ $history->changedBy?->full_name ?? 'Hệ thống' }}</small>
+                                        @if ($history->note)
+                                            <span class="d-block small mt-1">{{ $history->note }}</span>
+                                        @endif
+                                    </div>
+                                @empty
+                                    <p class="mb-0 text-muted small">Chưa có lịch sử trạng thái.</p>
+                                @endforelse
+                            </div>
                         </div>
                         @if ($order->order_status === 'PENDING')
                             <form action="{{ route('orders.cancel', $order) }}" method="POST" class="mt-3" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này không? Số lượng sản phẩm sẽ được hoàn lại kho.');">

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -69,6 +70,25 @@ class AccountControllerTest extends TestCase
         $response->assertOk();
         $response->assertSee('ORDER-OWNED-001');
         $response->assertDontSee('ORDER-PRIVATE-001');
+    }
+
+    public function test_order_status_notification_is_shown_and_marked_as_read(): void
+    {
+        $user = $this->createCustomer();
+        $order = Order::query()->findOrFail($this->createOrderRecord($user->id, 'ORDER-NOTIFICATION-001'));
+        $order->transitionStatusTo('PROCESSING');
+
+        $notification = $user->unreadNotifications()->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('account.show'))
+            ->assertOk()
+            ->assertSee('Thông báo đơn hàng và khuyến mãi')
+            ->assertSee('Đơn hàng #ORDER-NOTIFICATION-001 đã được xác nhận.')
+            ->assertSee('Xem đơn hàng');
+
+        $this->assertNotNull($user->notifications()->findOrFail($notification->id)->read_at);
+        $this->assertSame(0, $user->fresh()->unreadNotifications()->count());
     }
 
     public function test_customer_can_update_password_with_their_current_password(): void

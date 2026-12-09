@@ -363,6 +363,14 @@ PROMPT;
                     'shipping_address' => $shippingAddress,
                 ]);
 
+                $order->statusHistories()->create([
+                    'previous_status' => null,
+                    'new_status' => 'PENDING',
+                    'changed_by_user_id' => $user->id,
+                    'note' => 'Đơn hàng được tạo qua chatbot.',
+                    'changed_at' => now(),
+                ]);
+
                 $order->items()->create([
                     'variant_id' => $variant->id,
                     'product_name' => $variant->product->name,

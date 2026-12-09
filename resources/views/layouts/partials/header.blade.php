@@ -8,19 +8,33 @@
 
             <!-- Search (Nằm ngay cạnh Logo, kéo dài) -->
             <div class="col-lg-5 d-none d-lg-block">
-                <form class="store-search d-flex" action="{{ route('search') }}" method="GET" role="search">
-                    <input
-                        class="form-control border-0"
-                        id="store-search"
-                        type="search"
-                        name="q"
-                        value="{{ request('q') }}"
-                        placeholder="Tìm kiếm sản phẩm..."
-                        autocomplete="off">
-                    <button class="btn px-4" type="submit">
-                        <i class="bi bi-search"></i>
-                    </button>
-                </form>
+                <div
+                    class="store-search-wrapper"
+                    data-product-search
+                    data-suggestions-url="{{ route('search.suggestions') }}">
+                    <form class="store-search d-flex" action="{{ route('search') }}" method="GET" role="search">
+                        <input
+                            class="form-control border-0"
+                            id="store-search"
+                            type="search"
+                            name="q"
+                            value="{{ request('q') }}"
+                            placeholder="Tìm kiếm sản phẩm..."
+                            autocomplete="off"
+                            aria-autocomplete="list"
+                            aria-controls="store-search-suggestions-desktop"
+                            aria-expanded="false">
+                        <button class="btn px-4" type="submit" aria-label="Tìm kiếm">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <div
+                        class="store-search-suggestions d-none"
+                        id="store-search-suggestions-desktop"
+                        data-product-search-suggestions
+                        role="listbox"
+                        aria-label="Gợi ý sản phẩm"></div>
+                </div>
 
                 <!-- 3 tiêu chí nằm ngay sát dưới thanh tìm kiếm -->
                 <div class="d-flex align-items-center gap-3 mt-1 store-search-sub-badges">
@@ -90,10 +104,32 @@
 
             <!-- Search Mobile -->
             <div class="col-12 d-lg-none mt-2">
-                <form class="store-search d-flex" action="{{ route('search') }}" method="GET" role="search">
-                    <input class="form-control border-0" type="search" name="q" placeholder="Tìm kiếm sản phẩm..." required>
-                    <button class="btn px-3" type="submit"><i class="bi bi-search"></i></button>
-                </form>
+                <div
+                    class="store-search-wrapper"
+                    data-product-search
+                    data-suggestions-url="{{ route('search.suggestions') }}">
+                    <form class="store-search d-flex" action="{{ route('search') }}" method="GET" role="search">
+                        <input
+                            class="form-control border-0"
+                            type="search"
+                            name="q"
+                            value="{{ request('q') }}"
+                            placeholder="Tìm kiếm sản phẩm..."
+                            autocomplete="off"
+                            aria-autocomplete="list"
+                            aria-controls="store-search-suggestions-mobile"
+                            aria-expanded="false">
+                        <button class="btn px-3" type="submit" aria-label="Tìm kiếm">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <div
+                        class="store-search-suggestions d-none"
+                        id="store-search-suggestions-mobile"
+                        data-product-search-suggestions
+                        role="listbox"
+                        aria-label="Gợi ý sản phẩm"></div>
+                </div>
             </div>
         </div>
     </div>

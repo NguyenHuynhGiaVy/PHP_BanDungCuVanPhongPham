@@ -1,5 +1,125 @@
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
+document.querySelectorAll('[data-product-search]').forEach((container) => {
+    const input = container.querySelector('input[name="q"]');
+    const suggestions = container.querySelector('[data-product-search-suggestions]');
+    const suggestionsUrl = container.dataset.suggestionsUrl;
+    if (!(input instanceof HTMLInputElement) || !(suggestions instanceof HTMLElement) || !suggestionsUrl) return;
+
+    let debounceTimer;
+    let requestController;
+    const hideSuggestions = () => {
+        suggestions.classList.add('d-none');
+        input.setAttribute('aria-expanded', 'false');
+    };
+    const renderMessage = (message) => {
+        const row = document.createElement('div');
+        row.className = 'store-search-suggestion-message';
+        row.textContent = message;
+        suggestions.replaceChildren(row);
+        suggestions.classList.remove('d-none');
+        input.setAttribute('aria-expanded', 'true');
+    };
+    const renderSuggestions = (products) => {
+        if (products.length === 0) {
+            renderMessage('Không tìm thấy sản phẩm phù hợp.');
+            return;
+        }
+
+        const rows = products.map((product) => {
+            const link = document.createElement('a');
+            const target = new URL(product.url, window.location.href);
+            if (target.origin !== window.location.origin) return null;
+            link.className = 'store-search-suggestion';
+            link.href = target.href;
+            link.setAttribute('role', 'option');
+
+            if (product.image) {
+                const imageUrl = new URL(product.image, window.location.href);
+                if (imageUrl.protocol === 'http:' || imageUrl.protocol === 'https:') {
+                    const image = document.createElement('img');
+                    image.className = 'store-search-suggestion-image';
+                    image.src = imageUrl.href;
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    link.append(image);
+                }
+            }
+
+            const details = document.createElement('span');
+            details.className = 'store-search-suggestion-details';
+            const name = document.createElement('span');
+            name.className = 'store-search-suggestion-name';
+            name.textContent = product.name;
+            details.append(name);
+
+            const meta = [product.brand, product.price === null ? null : new Intl.NumberFormat('vi-VN', {
+                style: 'currency',
+                currency: 'VND',
+                maximumFractionDigits: 0,
+            }).format(product.price)].filter(Boolean);
+            if (meta.length > 0) {
+                const subtitle = document.createElement('span');
+                subtitle.className = 'store-search-suggestion-meta';
+                subtitle.textContent = meta.join(' · ');
+                details.append(subtitle);
+            }
+
+            link.append(details);
+            return link;
+        }).filter(Boolean);
+
+        if (rows.length === 0) {
+            renderMessage('Không tìm thấy sản phẩm phù hợp.');
+            return;
+        }
+
+        suggestions.replaceChildren(...rows);
+        suggestions.classList.remove('d-none');
+        input.setAttribute('aria-expanded', 'true');
+    };
+
+    input.addEventListener('input', () => {
+        window.clearTimeout(debounceTimer);
+        requestController?.abort();
+        const query = input.value.trim();
+        if (query.length < 2) {
+            hideSuggestions();
+            return;
+        }
+
+        debounceTimer = window.setTimeout(async () => {
+            requestController = new AbortController();
+            const url = new URL(suggestionsUrl, window.location.href);
+            url.searchParams.set('q', query);
+
+            try {
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    signal: requestController.signal,
+                });
+                if (!response.ok) throw new Error(`Suggestion request failed (${response.status}).`);
+                const data = await response.json();
+                if (input.value.trim() !== query) return;
+                if (!Array.isArray(data.suggestions)) throw new Error('Suggestion response has an invalid shape.');
+                renderSuggestions(data.suggestions);
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                console.error('Unable to load product suggestions.', error);
+                if (input.value.trim() === query) renderMessage('Không thể tải gợi ý sản phẩm lúc này.');
+            }
+        }, 250);
+    });
+
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hideSuggestions();
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!container.contains(event.target)) hideSuggestions();
+    });
+});
+
 document.querySelectorAll('.admin-stock-adjust-form').forEach((form) => {
     const typeSelect = form.querySelector('[data-inventory-type]');
     const supplierSelect = form.querySelector('[data-inventory-supplier]');

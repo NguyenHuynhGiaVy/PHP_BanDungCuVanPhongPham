@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
+use App\Notifications\OrderEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\CreatesCustomerCommerceRecords;
 use Tests\TestCase;
 
@@ -57,6 +60,7 @@ class CheckoutControllerTest extends TestCase
 
     public function test_mock_checkout_creates_order_payment_address_and_inventory_transaction_atomically(): void
     {
+        Notification::fake();
         $user = $this->createCustomer();
         $product = $this->createProductRecord('but-bi-xanh');
         $variantId = $this->createVariantRecord($product['product_id'], 'BUT-BI-001', 12500);
@@ -104,6 +108,13 @@ class CheckoutControllerTest extends TestCase
             'payment_status' => 'PAID',
             'order_status' => 'PROCESSING',
         ]);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $orderId,
+            'previous_status' => null,
+            'new_status' => 'PROCESSING',
+            'changed_by_user_id' => $user->id,
+            'note' => 'Đơn hàng được tạo.',
+        ]);
         $this->assertDatabaseHas('order_items', [
             'order_id' => $orderId,
             'product_name' => 'Sản phẩm thử nghiệm',
@@ -128,10 +139,92 @@ class CheckoutControllerTest extends TestCase
             'quantity' => 2,
         ]);
         $this->assertDatabaseCount('cart_items', 0);
+        Notification::assertSentTo($user, OrderEmailNotification::class, function (
+            OrderEmailNotification $notification,
+            array $channels,
+        ) use ($orderId): bool {
+            $mail = $notification->toMail($notification->order->user);
+
+            return $channels === ['mail']
+                && $notification->order->id === $orderId
+                && $mail->subject === ('Đơn hàng #'.$notification->order->order_code.' đã được xác nhận');
+        });
         $this->get(route('orders.show', $orderId))
             ->assertOk()
             ->assertSee('Đặt hàng thành công')
             ->assertSee('Tiếp tục mua sắm');
+    }
+
+    public function test_checkout_sends_order_confirmation_email(): void
+    {
+        Notification::fake();
+        $user = $this->createCustomer('order-email@example.test');
+        $product = $this->createProductRecord('order-email-product');
+        $variantId = $this->createVariantRecord($product['product_id'], 'EMAIL-001', 12000);
+        $this->createInventoryRecord($variantId, 5);
+        $cartId = DB::table('carts')->insertGetId([
+            'user_id' => $user->id,
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('cart_items')->insert([
+            'cart_id' => $cartId,
+            'variant_id' => $variantId,
+            'quantity' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($user)->post(route('checkout.store'), $this->checkoutDetails());
+        $order = Order::query()->where('user_id', $user->id)->firstOrFail();
+
+        $response->assertRedirectToRoute('orders.show', $order);
+        Notification::assertSentTo($user, OrderEmailNotification::class, function (
+            OrderEmailNotification $notification,
+            array $channels,
+        ) use ($order): bool {
+            $mail = $notification->toMail($notification->order->user);
+
+            return $channels === ['mail']
+                && $notification->order->id === $order->id
+                && $mail->subject === ('Đơn hàng #'.$order->order_code.' đã được xác nhận');
+        });
+    }
+
+    public function test_mock_checkout_records_the_initial_order_status(): void
+    {
+        $user = $this->createCustomer();
+        $product = $this->createProductRecord('history-test-product');
+        $variantId = $this->createVariantRecord($product['product_id'], 'HISTORY-001', 12500);
+        $this->createInventoryRecord($variantId, 8, 1);
+        $cartId = DB::table('carts')->insertGetId([
+            'user_id' => $user->id,
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('cart_items')->insert([
+            'cart_id' => $cartId,
+            'variant_id' => $variantId,
+            'quantity' => 2,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)->post(route('checkout.store'), $this->checkoutDetails());
+
+        $orderId = DB::table('orders')->where('user_id', $user->id)->value('id');
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $orderId,
+            'previous_status' => null,
+            'new_status' => 'PROCESSING',
+            'changed_by_user_id' => $user->id,
+            'note' => 'Đơn hàng được tạo.',
+        ]);
+        $notification = $user->notifications()->latest()->firstOrFail();
+        $this->assertSame('PROCESSING', $notification->data['status']);
+        $this->assertSame('Đơn hàng #'.$notification->data['order_code'].' đã được xác nhận.', $notification->data['message']);
     }
 
     public function test_checkout_rolls_back_order_when_cart_quantity_exceeds_available_stock(): void

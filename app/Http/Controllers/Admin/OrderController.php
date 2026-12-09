@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\CancelOrder;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateOrderShippingRequest;
 use App\Http\Requests\Admin\UpdateOrderStatusRequest;
+use App\Models\AdminActivityLog;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -38,7 +41,12 @@ class OrderController extends Controller
 
     public function show(Order $order): View
     {
-        $order->load(['user:id,full_name,email,phone', 'items', 'payments']);
+        $order->load([
+            'user:id,full_name,email,phone',
+            'items',
+            'payments',
+            'statusHistories.changedBy:id,full_name',
+        ]);
 
         return view('admin.orders.show', [
             'order' => $order,
@@ -62,35 +70,119 @@ class OrderController extends Controller
         $redirectTarget = $request->input('return_to') === 'index'
             ? back()
             : redirect()->route('admin.orders.show', $order);
+        $previousStatus = $order->order_status;
+        $note = $status === 'CANCELLED'
+            ? ($request->validated('status_note') ?: 'Quản trị viên chuyển trạng thái sang Đã hủy')
+            : ($request->validated('status_note') ?: 'Quản trị viên cập nhật trạng thái.');
+        $actor = $request->user();
+        $actorId = (int) $actor->getAuthIdentifier();
 
-        if ($status === 'CANCELLED') {
-            $cancelOrder->handle($order, 'Quản trị viên chuyển trạng thái sang Đã hủy', $request->user());
+        DB::transaction(function () use ($status, $order, $cancelOrder, $actor, $actorId, $previousStatus, $note): void {
+            if ($status === 'CANCELLED') {
+                $cancelOrder->handle($order, $note, $actor);
+            } elseif ($status === 'DELIVERED') {
+                $updateData = [];
 
-            return $redirectTarget->with('status', 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.');
-        }
+                if ($order->payment_method === 'COD') {
+                    $updateData['payment_status'] = 'PAID';
+                }
 
-        if ($status === 'DELIVERED') {
-            $updateData = ['order_status' => 'DELIVERED'];
+                $order->transitionStatusTo(
+                    'DELIVERED',
+                    $actor,
+                    $note,
+                    $updateData,
+                );
 
-            if ($order->payment_method === 'COD') {
-                $updateData['payment_status'] = 'PAID';
+                if ($order->payment_method === 'COD') {
+                    $order->payments()->latest('id')->first()?->update([
+                        'status' => 'SUCCESS',
+                        'paid_at' => now(),
+                    ]);
+                }
+            } else {
+                $order->transitionStatusTo($status, $actor, $note);
             }
 
-            $order->update($updateData);
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'order.status_updated',
+                'subject_type' => 'order',
+                'subject_id' => $order->id,
+                'subject_label' => '#'.$order->order_code,
+                'description' => 'Cập nhật trạng thái đơn hàng từ '.$previousStatus.' sang '.$status.'. Ghi chú: '.$note,
+                'created_at' => now(),
+            ]);
+        });
 
-            if ($order->payment_method === 'COD') {
-                $order->payments()->latest('id')->first()?->update([
-                    'status' => 'SUCCESS',
-                    'paid_at' => now(),
+        $message = match ($status) {
+            'CANCELLED' => 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.',
+            'DELIVERED' => 'Đơn hàng đã được cập nhật sang trạng thái Đã giao hàng (DELIVERED).',
+            default => 'Trạng thái đơn hàng đã được cập nhật.',
+        };
+
+        return $redirectTarget->with('status', $message);
+    }
+
+    public function updateShipping(UpdateOrderShippingRequest $request, Order $order): RedirectResponse
+    {
+        $shippingDetails = $request->validated();
+        $actorId = (int) $request->user()->getAuthIdentifier();
+
+        DB::transaction(function () use ($shippingDetails, $order, $actorId): void {
+            $lockedOrder = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            $submittedShippingFee = number_format((float) $shippingDetails['shipping_fee'], 2, '.', '');
+            $currentShippingFee = number_format((float) $lockedOrder->shipping_fee, 2, '.', '');
+
+            if ($lockedOrder->payment_status === 'PAID' && $submittedShippingFee !== $currentShippingFee) {
+                throw ValidationException::withMessages([
+                    'shipping_fee' => 'Không thể thay đổi phí giao hàng vì đơn hàng đã thanh toán.',
                 ]);
             }
 
-            return $redirectTarget->with('status', 'Đơn hàng đã được cập nhật sang trạng thái Đã giao hàng (DELIVERED).');
-        }
+            $updateData = [
+                'shipping_carrier' => $shippingDetails['shipping_carrier'],
+                'tracking_number' => $shippingDetails['tracking_number'],
+                'estimated_delivery_date' => $shippingDetails['estimated_delivery_date'],
+            ];
 
-        $order->update(['order_status' => $status]);
+            if ($lockedOrder->payment_status !== 'PAID') {
+                $totalAmount = number_format(max(
+                    0,
+                    (float) $lockedOrder->subtotal
+                        - (float) $lockedOrder->discount_amount
+                        + (float) $submittedShippingFee,
+                ), 2, '.', '');
 
-        return $redirectTarget->with('status', 'Trạng thái đơn hàng đã được cập nhật.');
+                $updateData['shipping_fee'] = $submittedShippingFee;
+                $updateData['total_amount'] = $totalAmount;
+            }
+
+            $lockedOrder->update($updateData);
+
+            if ($lockedOrder->payment_status !== 'PAID') {
+                $lockedOrder->payments()
+                    ->where('status', 'PENDING')
+                    ->update(['amount' => $updateData['total_amount']]);
+            }
+
+            AdminActivityLog::query()->create([
+                'user_id' => $actorId,
+                'action' => 'order.shipping_updated',
+                'subject_type' => 'order',
+                'subject_id' => $lockedOrder->id,
+                'subject_label' => '#'.$lockedOrder->order_code,
+                'description' => 'Cập nhật thông tin vận chuyển đơn hàng #'.$lockedOrder->order_code.'.',
+                'created_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.orders.show', $order)
+            ->with('status', 'Thông tin vận chuyển đã được cập nhật.');
     }
 
     /**

@@ -123,6 +123,36 @@ class HomePageTest extends TestCase
         $response->assertDontSee('Bút không hoạt động');
     }
 
+    public function test_homepage_shows_only_active_admin_selected_featured_products(): void
+    {
+        $featuredProduct = $this->createProductRecord('noi-bat-homepage', [
+            'name' => 'Bút nổi bật',
+            'is_featured' => true,
+        ]);
+        $regularProduct = $this->createProductRecord('thuong-homepage', [
+            'name' => 'Bút thông thường',
+        ]);
+        $inactiveFeaturedProduct = $this->createProductRecord('noi-bat-an-homepage', [
+            'name' => 'Bút nổi bật đã ẩn',
+            'status' => 0,
+            'is_featured' => true,
+        ]);
+
+        foreach ([$featuredProduct, $regularProduct, $inactiveFeaturedProduct] as $index => $product) {
+            $variantId = $this->createVariantRecord($product['product_id'], 'FEATURED-'.($index + 1));
+            $this->createInventoryRecord($variantId, 5);
+        }
+
+        $response = $this->get(route('home'));
+
+        $response->assertOk()
+            ->assertSee('Sản Phẩm Nổi Bật')
+            ->assertSee('Bút nổi bật')
+            ->assertViewHas('featuredProducts', fn ($products): bool => $products->pluck('slug')->all() === [
+                'noi-bat-homepage',
+            ]);
+    }
+
     public function test_homepage_shows_empty_states_when_catalog_is_empty(): void
     {
         $response = $this->get(route('home'));

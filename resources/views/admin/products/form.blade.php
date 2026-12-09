@@ -81,6 +81,16 @@
                             <option value="0" @selected((string) old('status', $product->status) === '0')>Đã ẩn</option>
                         </select>
                     </div>
+                    <div class="col-12 col-md-6 d-flex align-items-end">
+                        <div>
+                            <input type="hidden" name="is_featured" value="0">
+                            <div class="form-check">
+                                <input class="form-check-input" id="product-is-featured" name="is_featured" type="checkbox" value="1" @checked((bool) old('is_featured', $product->is_featured))>
+                                <label class="form-check-label fw-semibold" for="product-is-featured">Hiển thị ở mục Sản phẩm nổi bật</label>
+                            </div>
+                            <small class="text-secondary">Sản phẩm cần đang bán và có biến thể đang hoạt động để xuất hiện trên trang chủ.</small>
+                        </div>
+                    </div>
                 </div>
             </div>
 

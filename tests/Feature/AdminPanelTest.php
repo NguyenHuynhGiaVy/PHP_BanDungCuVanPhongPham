@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminActivityLog;
+use App\Models\Inventory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreatesCustomerCommerceRecords;
@@ -26,6 +29,7 @@ class AdminPanelTest extends TestCase
 
         foreach ([
             'admin.dashboard',
+            'admin.activity-logs.index',
             'admin.products.index',
             'admin.products.create',
             'admin.categories.index',
@@ -129,6 +133,7 @@ class AdminPanelTest extends TestCase
             ->assertOk()
             ->assertSee('Thêm biến thể')
             ->assertSee('Tên thuộc tính')
+            ->assertSee('id="product-is-featured"', false)
             ->assertDontSee('JSON');
 
         $response = $this->actingAs($admin)->post(route('admin.products.store'), [
@@ -178,6 +183,13 @@ class AdminPanelTest extends TestCase
             ['màu' => 'xanh', 'ngòi' => '0.5 mm'],
             json_decode(DB::table('product_variants')->where('id', $variantId)->value('attributes'), true, flags: JSON_THROW_ON_ERROR),
         );
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.created',
+            'subject_type' => 'product',
+            'subject_id' => $productId,
+            'subject_label' => 'Bút gel xanh',
+        ]);
 
         $this->actingAs($admin)->delete(route('admin.products.destroy', $productId))
             ->assertRedirect()
@@ -306,6 +318,143 @@ class AdminPanelTest extends TestCase
             ['màu' => 'xanh', 'ngòi' => '0.5 mm'],
             json_decode(DB::table('product_variants')->where('id', $variantId)->value('attributes'), true, flags: JSON_THROW_ON_ERROR),
         );
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_type' => 'product',
+            'subject_id' => $product['product_id'],
+            'subject_label' => 'Sản phẩm thử nghiệm',
+        ]);
+    }
+
+    public function test_admin_product_deletion_is_recorded_with_the_employee_and_product_name(): void
+    {
+        $admin = $this->createAdmin();
+        $product = $this->createProductRecord('deletable-product', ['name' => 'Sản phẩm cần xóa']);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.products.destroy', $product['product_id']))
+            ->assertRedirectToRoute('admin.products.index');
+
+        $this->assertDatabaseMissing('products', ['id' => $product['product_id']]);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.deleted',
+            'subject_type' => 'product',
+            'subject_id' => $product['product_id'],
+            'subject_label' => 'Sản phẩm cần xóa',
+        ]);
+    }
+
+    public function test_admin_product_creation_is_recorded(): void
+    {
+        $admin = $this->createAdmin();
+        $product = $this->createProductRecord();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'category_id' => $product['category_id'],
+                'brand_id' => $product['brand_id'],
+                'name' => 'Sản phẩm mới',
+                'status' => '1',
+                'is_featured' => '1',
+                'variants' => [
+                    [
+                        'sku' => 'NEW-PRODUCT-001',
+                        'variant_name' => 'Mẫu tiêu chuẩn',
+                        'price' => '10000',
+                        'compare_price' => '',
+                    ],
+                ],
+            ])
+            ->assertRedirectToRoute('admin.products.index');
+
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.created',
+            'subject_type' => 'product',
+            'subject_label' => 'Sản phẩm mới',
+        ]);
+        $this->assertDatabaseHas('products', [
+            'name' => 'Sản phẩm mới',
+            'is_featured' => 1,
+        ]);
+    }
+
+    public function test_admin_product_updates_are_recorded(): void
+    {
+        $admin = $this->createAdmin();
+        $product = $this->createProductRecord();
+        $this->createVariantRecord($product['product_id']);
+
+        $this->actingAs($admin)
+            ->put(route('admin.products.update', $product['product_id']), [
+                'category_id' => $product['category_id'],
+                'brand_id' => $product['brand_id'],
+                'name' => 'Tên sản phẩm đã sửa',
+                'status' => '1',
+                'is_featured' => '1',
+                'sku' => 'SKU-TEST-001',
+                'variant_name' => 'Mẫu tiêu chuẩn',
+                'price' => '15000',
+                'compare_price' => '',
+                'image_url' => '',
+            ])
+            ->assertRedirectToRoute('admin.products.index');
+
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_type' => 'product',
+            'subject_id' => $product['product_id'],
+            'subject_label' => 'Tên sản phẩm đã sửa',
+        ]);
+        $this->assertDatabaseHas('products', [
+            'id' => $product['product_id'],
+            'is_featured' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.products.update', $product['product_id']), [
+                'category_id' => $product['category_id'],
+                'brand_id' => $product['brand_id'],
+                'name' => 'Tên sản phẩm đã sửa',
+                'status' => '1',
+                'is_featured' => '0',
+                'sku' => 'SKU-TEST-001',
+                'variant_name' => 'Mẫu tiêu chuẩn',
+                'price' => '15000',
+                'compare_price' => '',
+                'image_url' => '',
+            ])
+            ->assertRedirectToRoute('admin.products.index');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product['product_id'],
+            'is_featured' => 0,
+        ]);
+    }
+
+    public function test_activity_log_page_displays_the_employee_and_recorded_action(): void
+    {
+        $admin = $this->createAdmin();
+        AdminActivityLog::query()->create([
+            'user_id' => $admin->id,
+            'action' => 'product.created',
+            'subject_type' => 'product',
+            'subject_id' => 999,
+            'subject_label' => 'Bút thử nghiệm',
+            'description' => 'Thêm sản phẩm "Bút thử nghiệm".',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.activity-logs.index'))
+            ->assertOk()
+            ->assertSee($admin->full_name)
+            ->assertSee('Thêm sản phẩm')
+            ->assertSee('Bút thử nghiệm')
+            ->assertSee('Thêm sản phẩm "Bút thử nghiệm".');
     }
 
     public function test_admin_can_create_a_scoped_product_variant_and_other_products_variants_are_not_visible(): void
@@ -332,6 +481,13 @@ class AdminPanelTest extends TestCase
 
         $response->assertRedirectToRoute('admin.products.edit', $firstProduct['product_id']);
         $this->assertDatabaseHas('product_variants', ['product_id' => $firstProduct['product_id'], 'sku' => 'FIRST-PRODUCT-SKU']);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_type' => 'product',
+            'subject_id' => $firstProduct['product_id'],
+            'description' => 'Thêm biến thể "FIRST-PRODUCT-SKU" cho sản phẩm "Sản phẩm thử nghiệm".',
+        ]);
         $newVariantId = DB::table('product_variants')->where('sku', 'FIRST-PRODUCT-SKU')->value('id');
         $this->assertDatabaseHas('inventory', ['variant_id' => $newVariantId, 'quantity' => 0]);
         $this->assertSame(
@@ -346,6 +502,12 @@ class AdminPanelTest extends TestCase
             'compare_price' => '',
             'status' => '1',
         ])->assertRedirectToRoute('admin.products.edit', $firstProduct['product_id']);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_id' => $firstProduct['product_id'],
+            'description' => 'Cập nhật biến thể "FIRST-PRODUCT-SKU" của sản phẩm "Sản phẩm thử nghiệm".',
+        ]);
         $this->assertSame(
             ['color' => 'blue'],
             json_decode(DB::table('product_variants')->where('id', $newVariantId)->value('attributes'), true, flags: JSON_THROW_ON_ERROR),
@@ -356,6 +518,15 @@ class AdminPanelTest extends TestCase
             ->assertSee(route('admin.products.variants.edit', [$firstProduct['product_id'], $newVariantId]), false);
 
         $this->get(route('admin.products.variants.edit', [$firstProduct['product_id'], $otherVariantId]))->assertNotFound();
+
+        $this->delete(route('admin.products.variants.destroy', [$firstProduct['product_id'], $newVariantId]))
+            ->assertRedirectToRoute('admin.products.edit', $firstProduct['product_id']);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_id' => $firstProduct['product_id'],
+            'description' => 'Ẩn biến thể "FIRST-PRODUCT-SKU" của sản phẩm "Sản phẩm thử nghiệm".',
+        ]);
     }
 
     public function test_product_image_management_keeps_one_primary_image_and_scopes_images_to_the_product(): void
@@ -393,11 +564,23 @@ class AdminPanelTest extends TestCase
         $response->assertRedirectToRoute('admin.products.edit', $product['product_id']);
         $this->assertDatabaseHas('product_images', ['id' => $firstImageId, 'is_primary' => 0]);
         $this->assertDatabaseHas('product_images', ['id' => $secondImageId, 'is_primary' => 1]);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_id' => $product['product_id'],
+            'description' => 'Cập nhật ảnh chính của sản phẩm "Sản phẩm thử nghiệm".',
+        ]);
         $this->patch(route('admin.products.images.primary', [$product['product_id'], $otherImageId]))->assertNotFound();
 
         $this->delete(route('admin.products.images.destroy', [$product['product_id'], $secondImageId]))->assertRedirectToRoute('admin.products.edit', $product['product_id']);
         $this->assertDatabaseMissing('product_images', ['id' => $secondImageId]);
         $this->assertDatabaseHas('product_images', ['id' => $firstImageId, 'is_primary' => 1]);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'product.updated',
+            'subject_id' => $product['product_id'],
+            'description' => 'Xóa ảnh của sản phẩm "Sản phẩm thử nghiệm".',
+        ]);
     }
 
     public function test_inventory_adjustments_update_stock_and_append_a_ledger_entry_atomically(): void
@@ -462,6 +645,87 @@ class AdminPanelTest extends TestCase
             ->assertViewHas('statistics', fn (array $statistics): bool => (float) $statistics['revenue'] === 15000.0);
     }
 
+    public function test_admin_dashboard_reports_revenue_best_sellers_and_low_stock(): void
+    {
+        $admin = $this->createAdmin();
+        $customer = $this->createCustomer();
+        $reportDate = now()->subDays(2);
+
+        $paidOrderId = $this->createOrder($customer->id, 'PROCESSING', 'PAID', 'REPORT-PAID-ORDER');
+        $unpaidOrderId = $this->createOrder($customer->id, 'PROCESSING', 'PENDING', 'REPORT-UNPAID-ORDER');
+        $cancelledOrderId = $this->createOrder($customer->id, 'CANCELLED', 'PAID', 'REPORT-CANCELLED-ORDER');
+        DB::table('orders')->whereIn('id', [$paidOrderId, $unpaidOrderId, $cancelledOrderId])->update([
+            'created_at' => $reportDate,
+        ]);
+        DB::table('orders')->where('id', $paidOrderId)->update(['total_amount' => '87500.00']);
+        DB::table('orders')->where('id', $unpaidOrderId)->update(['total_amount' => '9000.00']);
+        DB::table('orders')->where('id', $cancelledOrderId)->update(['total_amount' => '7000.00']);
+
+        $productId = $this->createProductRecord('report-best-seller', [
+            'name' => 'Bút bi bán chạy',
+        ])['product_id'];
+        $bestSellingVariantId = $this->createVariantRecord($productId, 'REPORT-BEST-001');
+        $lowStockVariantId = $this->createVariantRecord($productId, 'REPORT-LOW-001');
+        $thresholdStockVariantId = $this->createVariantRecord($productId, 'REPORT-THRESHOLD-001');
+        $healthyStockVariantId = $this->createVariantRecord($productId, 'REPORT-HEALTHY-001');
+        $this->createInventoryRecord($lowStockVariantId, 4, 1);
+        $this->createInventoryRecord($thresholdStockVariantId, 7, 2);
+        $this->createInventoryRecord($healthyStockVariantId, 8, 2);
+
+        DB::table('order_items')->insert([
+            'order_id' => $paidOrderId,
+            'variant_id' => $bestSellingVariantId,
+            'product_name' => 'Bút bi bán chạy',
+            'variant_name' => 'Mẫu tiêu chuẩn',
+            'sku' => 'REPORT-BEST-001',
+            'price' => '12500.00',
+            'quantity' => 7,
+            'subtotal' => '87500.00',
+            'created_at' => $reportDate,
+            'updated_at' => $reportDate,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+        $dateKey = $reportDate->toDateString();
+
+        $response->assertOk()
+            ->assertSee('Chọn kỳ doanh thu')
+            ->assertSee('Sản phẩm bán chạy')
+            ->assertSee('Bút bi bán chạy')
+            ->assertViewHas('revenueReport', fn (Collection $periodRevenue): bool => $periodRevenue->contains(
+                fn (array $day): bool => $day['label'] === $reportDate->format('d/m') && $day['revenue'] === 87500.0,
+            ))
+            ->assertViewHas('revenueTotal', fn (float $total): bool => $total === 87500.0)
+            ->assertViewHas('bestSellingProducts', fn (Collection $products): bool => $products->contains(
+                fn (object $product): bool => $product->name === 'Bút bi bán chạy'
+                    && (int) $product->quantity_sold === 7,
+            ))
+            ->assertViewHas('lowStock', fn (Collection $inventories): bool => $inventories->count() === 2
+                && $inventories->first()->variant_id === $lowStockVariantId
+                && $inventories->contains(
+                    fn (Inventory $inventory): bool => $inventory->variant_id === $thresholdStockVariantId,
+                ));
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard', ['period' => 'day', 'day' => $dateKey]))
+            ->assertOk()
+            ->assertSee('Tổng doanh thu ngày '.$reportDate->format('d/m/Y'))
+            ->assertViewHas('revenueReport', fn (Collection $periodRevenue): bool => $periodRevenue->count() === 1
+                && $periodRevenue->first()['revenue'] === 87500.0);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard', ['period' => 'month', 'month' => $reportDate->format('Y-m')]))
+            ->assertOk()
+            ->assertViewHas('revenueReport', fn (Collection $periodRevenue): bool => $periodRevenue->count() === $reportDate->daysInMonth
+                && $periodRevenue->sum('revenue') === 87500.0);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard', ['period' => 'year', 'year' => $reportDate->year]))
+            ->assertOk()
+            ->assertViewHas('revenueReport', fn (Collection $periodRevenue): bool => $periodRevenue->count() === 12
+                && $periodRevenue->sum('revenue') === 87500.0);
+    }
+
     public function test_admin_dashboard_can_export_orders_as_excel(): void
     {
         $admin = $this->createAdmin();
@@ -485,14 +749,34 @@ class AdminPanelTest extends TestCase
 
         $response = $this->patch(route('admin.orders.status.update', $orderId), [
             'order_status' => 'SHIPPED',
+            'status_note' => 'Đã bàn giao cho đơn vị vận chuyển.',
         ]);
 
         $response->assertRedirectToRoute('admin.orders.show', $orderId);
         $this->assertDatabaseHas('orders', ['id' => $orderId, 'order_status' => 'SHIPPED', 'payment_status' => 'PAID']);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $orderId,
+            'previous_status' => 'PROCESSING',
+            'new_status' => 'SHIPPED',
+            'changed_by_user_id' => $admin->id,
+            'note' => 'Đã bàn giao cho đơn vị vận chuyển.',
+        ]);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'order.status_updated',
+            'subject_type' => 'order',
+            'subject_id' => $orderId,
+            'subject_label' => '#TEST-ORDER-001',
+        ]);
+        $notification = $customer->notifications()->latest()->firstOrFail();
+        $this->assertSame('SHIPPED', $notification->data['status']);
+        $this->assertSame('Đơn hàng #TEST-ORDER-001 đang được giao.', $notification->data['message']);
         $this->get(route('admin.orders.show', $orderId))
             ->assertOk()
             ->assertSee('Chi tiết đơn hàng')
-            ->assertSee('TEST-ORDER-001');
+            ->assertSee('TEST-ORDER-001')
+            ->assertSee('Lịch sử trạng thái')
+            ->assertSee('Đã bàn giao cho đơn vị vận chuyển.');
 
         $response = $this->patch(route('admin.orders.status.update', $orderId), [
             'order_status' => 'PROCESSING',
