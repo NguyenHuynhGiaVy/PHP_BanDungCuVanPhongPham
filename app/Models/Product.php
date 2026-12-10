@@ -66,7 +66,6 @@ class Product extends Model
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->selectRaw('COALESCE(SUM(order_items.quantity), 0)')
             ->whereColumn('product_variants.product_id', 'products.id')
-            ->where('orders.payment_status', 'PAID')
             ->where('orders.order_status', '!=', 'CANCELLED');
 
         return $query->addSelect(['sold_quantity' => $soldSubquery]);

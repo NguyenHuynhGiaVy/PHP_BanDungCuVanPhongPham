@@ -70,23 +70,109 @@
                     <i class="bi bi-person fs-4"></i>
                     <span class="d-none d-xl-block">{{ auth()->user()->isStaffOrAdmin() ? 'Quản trị' : 'Tài khoản' }}</span>
                 </a>
-                @if (! auth()->user()->isStaffOrAdmin())
-                @php
-                    $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
-                @endphp
-                <a class="store-header-action position-relative" href="{{ route('account.show') }}" title="Thông báo" aria-label="Thông báo">
-                    <i class="bi bi-bell fs-4"></i>
-                    @if ($unreadNotificationCount > 0)
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">{{ $unreadNotificationCount }}</span>
-                    @endif
-                </a>
-                @endif
                 @else
                 <a class="store-header-action" href="{{ route('login') }}">
                     <i class="bi bi-person fs-4"></i>
                     <span class="d-none d-xl-block">Đăng nhập</span>
                 </a>
                 @endauth
+                @if (! auth()->check() || ! auth()->user()->isStaffOrAdmin())
+                    <div class="dropdown">
+                        <button
+                            class="store-header-action position-relative border-0 bg-transparent p-0"
+                            id="store-alerts-toggle"
+                            type="button"
+                            data-bs-toggle="dropdown"
+                            data-bs-auto-close="outside"
+                            aria-expanded="false"
+                            aria-label="Thông báo và voucher"
+                            title="Thông báo và voucher">
+                            <i class="bi bi-bell fs-4" aria-hidden="true"></i>
+                            @if ($headerAlertCount > 0)
+                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+                                    {{ $headerAlertCount > 99 ? '99+' : $headerAlertCount }}
+                                </span>
+                            @endif
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end p-0 store-alert-menu" aria-labelledby="store-alerts-toggle">
+                            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                                <strong class="small">Thông báo mới</strong>
+                                @if ($unreadNotificationCount > 0)
+                                    <span class="badge rounded-pill bg-danger">{{ $unreadNotificationCount }} chưa đọc</span>
+                                @endif
+                            </div>
+                            <div class="store-alert-list">
+                                @forelse ($headerNotifications as $notification)
+                                    <a class="store-alert-item {{ $notification->read_at === null ? 'is-unread' : '' }}" href="{{ route('account.show') }}">
+                                        <i class="bi {{ ! empty($notification->data['order_id']) ? 'bi-box-seam' : 'bi-ticket-perforated' }} text-primary" aria-hidden="true"></i>
+                                        <span class="flex-grow-1">
+                                            <strong>{{ $notification->data['message'] ?? 'Bạn có thông báo mới.' }}</strong>
+                                            @if (! empty($notification->data['code']))
+                                                <code class="d-block">{{ $notification->data['code'] }}</code>
+                                            @endif
+                                            <small>{{ $notification->created_at->diffForHumans() }}</small>
+                                        </span>
+                                        @if ($notification->read_at === null)
+                                            <span class="store-alert-unread-dot" aria-label="Chưa đọc"></span>
+                                        @endif
+                                    </a>
+                                @empty
+                                    <p class="small text-secondary text-center px-3 py-3 mb-0">
+                                        @auth
+                                            Chưa có thông báo mới.
+                                        @else
+                                            Đăng nhập để xem thông báo đơn hàng và ưu đãi riêng.
+                                        @endauth
+                                    </p>
+                                @endforelse
+                            </div>
+
+                            <div class="px-3 py-2 border-top">
+                                <strong class="small"><i class="bi bi-ticket-perforated text-danger me-1" aria-hidden="true"></i>Voucher đang áp dụng</strong>
+                                @forelse ($headerCoupons as $coupon)
+                                    @php
+                                        $isCouponClaimed = in_array($coupon->id, $claimedHeaderCouponIds, true);
+                                    @endphp
+                                    <div class="store-alert-coupon">
+                                        <span class="flex-grow-1">
+                                            <strong>{{ $coupon->code }}</strong>
+                                            <small class="d-block text-secondary">
+                                                @if ($coupon->discount_type === 'percentage')
+                                                    Giảm {{ rtrim(rtrim(number_format((float) $coupon->discount_value, 2, '.', ''), '0'), '.') }}%
+                                                @else
+                                                    Giảm {{ number_format((float) $coupon->discount_value, 0, ',', '.') }}đ
+                                                @endif
+                                                · HSD {{ $coupon->end_date?->format('d/m/Y') }}
+                                            </small>
+                                        </span>
+                                        @auth
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm {{ $isCouponClaimed ? 'btn-success' : 'btn-outline-danger' }} claim-coupon-btn"
+                                                data-claim-url="{{ route('coupons.claim', $coupon) }}"
+                                                @disabled($isCouponClaimed)>
+                                                {{ $isCouponClaimed ? 'Đã nhận' : 'Nhận' }}
+                                            </button>
+                                        @else
+                                            <a class="btn btn-sm btn-outline-danger" href="{{ route('login') }}">Nhận</a>
+                                        @endauth
+                                    </div>
+                                @empty
+                                    <p class="small text-secondary mt-2 mb-0">Hiện chưa có voucher mới.</p>
+                                @endforelse
+                            </div>
+
+                            <div class="d-flex justify-content-between gap-2 px-3 py-2 border-top small">
+                                @auth
+                                    <a href="{{ route('account.show') }}">Xem tất cả thông báo</a>
+                                @else
+                                    <a href="{{ route('login') }}">Đăng nhập</a>
+                                @endauth
+                                <a href="{{ route('home') }}#khuyen-mai-voucher">Tất cả voucher</a>
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
                 <!-- Cart -->
                 <a class="store-header-action" href="{{ route('cart.index') }}">

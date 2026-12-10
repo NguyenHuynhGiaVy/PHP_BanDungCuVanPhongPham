@@ -138,13 +138,8 @@ class HomeController extends Controller
             ->get(['id', 'name', 'slug', 'logo']);
 
         $publicCoupons = Coupon::query()
-            ->where('status', 1)
+            ->availableForRedemption()
             ->where('audience', 'public')
-            ->where('start_date', '<=', now())
-            ->where('end_date', '>=', now())
-            ->where(static fn (Builder $query): Builder => $query
-                ->whereNull('usage_limit')
-                ->orWhereColumn('used_count', '<', 'usage_limit'))
             ->orderBy('end_date')
             ->limit(6)
             ->get(['id', 'code', 'discount_type', 'discount_value', 'max_discount', 'min_order_value', 'end_date']);

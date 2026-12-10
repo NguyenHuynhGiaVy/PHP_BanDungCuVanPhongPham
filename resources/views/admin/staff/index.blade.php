@@ -89,6 +89,8 @@
                             <td>
                                 @if ($user->role?->name === 'ADMIN')
                                     <span class="badge bg-danger text-white px-2 py-1">Quản trị viên</span>
+                                @elseif ($user->role?->name === 'ADMIN_LIMITED')
+                                    <span class="badge bg-warning-subtle text-warning-emphasis px-2 py-1">Quản trị viên giới hạn</span>
                                 @else
                                     <span class="badge bg-primary text-white px-2 py-1">Nhân viên</span>
                                 @endif

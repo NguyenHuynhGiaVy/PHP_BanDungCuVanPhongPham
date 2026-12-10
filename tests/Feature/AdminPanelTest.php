@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\AdminActivityLog;
 use App\Models\Inventory;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +50,76 @@ class AdminPanelTest extends TestCase
         ] as $routeName) {
             $this->get(route($routeName))->assertOk();
         }
+    }
+
+    public function test_admin_can_save_and_assign_a_limited_admin_role(): void
+    {
+        (new PermissionSeeder)->run();
+        $admin = $this->createAdmin();
+        $limitedAdminRole = Role::query()->where('name', 'ADMIN_LIMITED')->firstOrFail();
+        $staffRole = Role::query()->where('name', 'STAFF')->firstOrFail();
+        $manageProducts = Permission::query()->where('code', 'manage_products')->firstOrFail();
+        $manageOrders = Permission::query()->where('code', 'manage_orders')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('admin.permissions.index'))
+            ->assertOk()
+            ->assertSee('Admin giới hạn');
+
+        $this->post(route('admin.permissions.update'), [
+            'matrix' => [
+                $limitedAdminRole->id => [$manageProducts->id],
+                $staffRole->id => [$manageOrders->id],
+            ],
+        ])->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('role_permission', [
+            'role_id' => $limitedAdminRole->id,
+            'permission_id' => $manageProducts->id,
+        ]);
+        $this->assertDatabaseMissing('role_permission', [
+            'role_id' => $limitedAdminRole->id,
+            'permission_id' => $manageOrders->id,
+        ]);
+
+        (new PermissionSeeder)->run();
+        $this->assertSame(
+            [$manageProducts->id],
+            $limitedAdminRole->fresh()->permissions()->pluck('permissions.id')->all(),
+        );
+
+        $limitedAdmin = User::query()->create([
+            'role_id' => $limitedAdminRole->id,
+            'full_name' => 'Quản trị viên giới hạn',
+            'email' => 'limited-admin@example.test',
+            'password' => Hash::make('limited-admin-test'),
+            'status' => 1,
+        ]);
+
+        $this->actingAs($limitedAdmin)
+            ->get(route('admin.products.index'))
+            ->assertOk();
+        $this->get(route('admin.orders.index'))->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.staff.create'))
+            ->assertOk()
+            ->assertSee('Quản trị viên giới hạn quyền');
+
+        $this->post(route('admin.staff.store'), [
+            'role_id' => $limitedAdminRole->id,
+            'full_name' => 'Quản trị viên giới hạn thứ hai',
+            'email' => 'limited-admin-two@example.test',
+            'phone' => '0901234567',
+            'password' => 'limited-admin-password',
+            'status' => '1',
+        ])->assertRedirectToRoute('admin.staff.index');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'limited-admin-two@example.test',
+            'role_id' => $limitedAdminRole->id,
+        ]);
     }
 
     public function test_admin_can_create_and_update_categories_brands_and_suppliers(): void

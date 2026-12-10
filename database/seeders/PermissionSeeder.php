@@ -12,18 +12,24 @@ class PermissionSeeder extends Seeder
     {
         $now = now();
 
-        // 1. Đảm bảo có đủ 3 vai trò: ADMIN (Quản lý), STAFF (Thành viên), CUSTOMER (Khách)
+        // 1. Đảm bảo có đủ vai trò quản trị, nhân viên và khách hàng.
         $roles = [
             ['name' => 'ADMIN', 'description' => 'Quản trị viên hệ thống (Toàn quyền)'],
+            ['name' => 'ADMIN_LIMITED', 'description' => 'Quản trị viên giới hạn theo quyền được cấp'],
             ['name' => 'STAFF', 'description' => 'Thành viên / Nhân viên vận hành'],
             ['name' => 'CUSTOMER', 'description' => 'Khách mua sắm'],
         ];
+        $newlyCreatedRoleNames = [];
 
         foreach ($roles as $roleData) {
-            Role::firstOrCreate(
+            $role = Role::firstOrCreate(
                 ['name' => $roleData['name']],
                 ['description' => $roleData['description'], 'created_at' => $now, 'updated_at' => $now]
             );
+
+            if ($role->wasRecentlyCreated) {
+                $newlyCreatedRoleNames[] = $role->name;
+            }
         }
 
         // 2. Danh mục phân quyền sử dụng chi tiết
@@ -139,6 +145,7 @@ class PermissionSeeder extends Seeder
 
         // 3. Gán quyền mặc định
         $adminRole = Role::where('name', 'ADMIN')->first();
+        $limitedAdminRole = Role::where('name', 'ADMIN_LIMITED')->first();
         $staffRole = Role::where('name', 'STAFF')->first();
         $customerRole = Role::where('name', 'CUSTOMER')->first();
 
@@ -149,8 +156,17 @@ class PermissionSeeder extends Seeder
             $adminRole->permissions()->sync($allPermissionIds);
         }
 
-        // Staff (Thành viên): mặc định có các quyền vận hành (như trong ảnh mẫu)
-        if ($staffRole) {
+        if ($limitedAdminRole && in_array('ADMIN_LIMITED', $newlyCreatedRoleNames, true)) {
+            $limitedAdminRole->permissions()->sync(
+                Permission::query()
+                    ->whereNotIn('code', ['manage_staff', 'manage_permissions'])
+                    ->pluck('id')
+                    ->all()
+            );
+        }
+
+        // Gán quyền mặc định cho vai trò mới, không ghi đè các tùy chỉnh khi seed lại.
+        if ($staffRole && in_array('STAFF', $newlyCreatedRoleNames, true)) {
             $staffPermCodes = [
                 'view_dashboard',
                 'assign_staff_tasks',
@@ -164,7 +180,7 @@ class PermissionSeeder extends Seeder
             $staffRole->permissions()->sync($staffPermIds);
         }
 
-        // Khách hàng không có quyền truy cập chức năng quản trị
+        // Khách hàng không có quyền truy cập chức năng quản trị.
         if ($customerRole) {
             $customerRole->permissions()->sync([]);
         }

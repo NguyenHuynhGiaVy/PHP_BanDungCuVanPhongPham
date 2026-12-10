@@ -18,7 +18,7 @@ class StaffController extends Controller
         $search = $request->input('q');
 
         $staffUsers = User::query()
-            ->whereHas('role', static fn ($q) => $q->whereIn('name', ['ADMIN', 'STAFF']))
+            ->whereHas('role', static fn ($query) => $query->whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF']))
             ->with('role')
             ->when($search, static fn ($query, $term) => $query
                 ->where('full_name', 'like', "%{$term}%")
@@ -36,7 +36,7 @@ class StaffController extends Controller
 
     public function create(): View
     {
-        $roles = Role::whereIn('name', ['ADMIN', 'STAFF'])->get();
+        $roles = Role::whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF'])->get();
 
         return view('admin.staff.form', [
             'staff' => new User,
@@ -48,7 +48,7 @@ class StaffController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'role_id' => ['required', 'exists:roles,id'],
+            'role_id' => ['required', Rule::in(Role::query()->whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF'])->pluck('id')->all())],
             'full_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -77,7 +77,7 @@ class StaffController extends Controller
 
     public function edit(User $staff): View
     {
-        $roles = Role::whereIn('name', ['ADMIN', 'STAFF'])->get();
+        $roles = Role::whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF'])->get();
 
         return view('admin.staff.form', [
             'staff' => $staff,
@@ -89,7 +89,7 @@ class StaffController extends Controller
     public function update(Request $request, User $staff): RedirectResponse
     {
         $validated = $request->validate([
-            'role_id' => ['required', 'exists:roles,id'],
+            'role_id' => ['required', Rule::in(Role::query()->whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF'])->pluck('id')->all())],
             'full_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($staff->id)],
             'phone' => ['nullable', 'string', 'max:20'],

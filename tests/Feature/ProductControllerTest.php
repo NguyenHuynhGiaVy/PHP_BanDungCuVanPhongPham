@@ -13,6 +13,66 @@ class ProductControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_product_listing_counts_non_cancelled_order_items_in_sold_quantity(): void
+    {
+        $categoryId = $this->createCategory('Văn phòng phẩm', 'van-phong-pham-sold');
+        $brandId = $this->createBrand('Thương hiệu thử nghiệm', 'thuong-hieu-sold');
+        $productId = $this->createProduct('Sản phẩm đã bán', 'san-pham-da-ban', $categoryId, $brandId);
+        $variantId = $this->createVariant($productId, 'SOLD-001', 'Mẫu tiêu chuẩn', 10000);
+        $roleId = DB::table('roles')->insertGetId([
+            'name' => 'CUSTOMER',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'role_id' => $roleId,
+            'full_name' => 'Khách hàng thử nghiệm',
+            'email' => 'sold-count@example.test',
+            'password' => 'password',
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ([
+            ['ORDER-COD-PENDING', 'COD', 'PENDING', 'PENDING', 2],
+            ['ORDER-PAID', 'MOCK', 'PAID', 'PROCESSING', 3],
+            ['ORDER-CANCELLED', 'MOCK', 'PAID', 'CANCELLED', 10],
+        ] as [$orderCode, $paymentMethod, $paymentStatus, $orderStatus, $quantity]) {
+            $orderId = DB::table('orders')->insertGetId([
+                'user_id' => $userId,
+                'order_code' => $orderCode,
+                'subtotal' => $quantity * 10000,
+                'total_amount' => $quantity * 10000,
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
+                'order_status' => $orderStatus,
+                'receiver_name' => 'Khách hàng thử nghiệm',
+                'receiver_phone' => '0900000000',
+                'shipping_address' => 'Địa chỉ thử nghiệm',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('order_items')->insert([
+                'order_id' => $orderId,
+                'variant_id' => $variantId,
+                'product_name' => 'Sản phẩm đã bán',
+                'variant_name' => 'Mẫu tiêu chuẩn',
+                'sku' => 'SOLD-001',
+                'price' => 10000,
+                'quantity' => $quantity,
+                'subtotal' => $quantity * 10000,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Đã bán: 5')
+            ->assertDontSee('Đã bán: 15');
+    }
+
     public function test_product_listing_filters_by_brand_and_price_and_sorts_matching_variants(): void
     {
         $categoryId = $this->createCategory('Vở và sổ', 'vo-va-so');

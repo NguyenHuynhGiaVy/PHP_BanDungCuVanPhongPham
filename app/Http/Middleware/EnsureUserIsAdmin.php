@@ -12,7 +12,7 @@ class EnsureUserIsAdmin
     {
         abort_unless(
             $request->user()?->status === 1
-                && in_array($request->user()->role?->name, ['ADMIN', 'STAFF'], true),
+                && in_array($request->user()->role?->name, ['ADMIN', 'ADMIN_LIMITED', 'STAFF'], true),
             403,
         );
 

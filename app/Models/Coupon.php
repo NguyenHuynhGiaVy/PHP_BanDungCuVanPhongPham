@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -35,6 +37,18 @@ class Coupon extends Model
             'end_date' => 'datetime',
             'status' => 'integer',
         ];
+    }
+
+    #[Scope]
+    protected function availableForRedemption(Builder $query): void
+    {
+        $query
+            ->where('status', 1)
+            ->where('start_date', '<=', now())
+            ->where('end_date', '>=', now())
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull('usage_limit')
+                ->orWhereColumn('used_count', '<', 'usage_limit'));
     }
 
     public function orders()

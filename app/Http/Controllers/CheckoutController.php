@@ -42,12 +42,7 @@ class CheckoutController extends Controller
             ->first();
 
         $availableCoupons = Coupon::query()
-            ->where('status', 1)
-            ->where('start_date', '<=', now())
-            ->where('end_date', '>=', now())
-            ->where(static fn ($query) => $query
-                ->whereNull('usage_limit')
-                ->orWhereColumn('used_count', '<', 'usage_limit'))
+            ->availableForRedemption()
             ->where(static fn ($query) => $query
                 ->where('audience', 'public')
                 ->orWhere(static fn ($privateQuery) => $privateQuery

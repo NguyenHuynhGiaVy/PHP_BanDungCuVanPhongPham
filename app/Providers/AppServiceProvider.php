@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Category;
+use App\Models\Coupon;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -48,11 +49,47 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('layouts.partials.header', function (ViewInstance $view): void {
-            $cartItemCount = auth()->user()?->cart()
+            $user = auth()->user();
+            $cartItemCount = $user?->cart()
                 ->withSum('items', 'quantity')
                 ->value('items_sum_quantity') ?? 0;
+            $headerNotifications = collect();
+            $headerCoupons = collect();
+            $claimedHeaderCouponIds = [];
+            $unreadNotificationCount = 0;
 
-            $view->with('cartItemCount', (int) $cartItemCount);
+            if ($user === null || ! $user->isStaffOrAdmin()) {
+                $headerCoupons = Coupon::query()
+                    ->availableForRedemption()
+                    ->where('audience', 'public')
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->limit(4)
+                    ->get(['id', 'code', 'discount_type', 'discount_value', 'min_order_value', 'end_date']);
+
+                if ($user !== null) {
+                    $headerNotifications = $user->notifications()->latest()->limit(5)->get();
+                    $unreadNotificationCount = $user->unreadNotifications()->count();
+                    $claimedHeaderCouponIds = $user->coupons()
+                        ->wherePivotNotNull('claimed_at')
+                        ->wherePivotNull('used_at')
+                        ->pluck('coupons.id')
+                        ->all();
+                }
+            }
+
+            $newHeaderCouponCount = $headerCoupons
+                ->reject(static fn (Coupon $coupon): bool => in_array($coupon->id, $claimedHeaderCouponIds, true))
+                ->count();
+
+            $view->with([
+                'cartItemCount' => (int) $cartItemCount,
+                'headerNotifications' => $headerNotifications,
+                'headerCoupons' => $headerCoupons,
+                'claimedHeaderCouponIds' => $claimedHeaderCouponIds,
+                'unreadNotificationCount' => $unreadNotificationCount,
+                'headerAlertCount' => $unreadNotificationCount + $newHeaderCouponCount,
+            ]);
         });
     }
 }

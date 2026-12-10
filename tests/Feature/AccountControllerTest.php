@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Coupon;
 use App\Models\Order;
+use App\Notifications\CouponAssignedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreatesCustomerCommerceRecords;
@@ -91,6 +94,72 @@ class AccountControllerTest extends TestCase
         $this->assertSame(0, $user->fresh()->unreadNotifications()->count());
     }
 
+    public function test_customer_can_view_current_vouchers_in_the_header_and_account(): void
+    {
+        $user = $this->createCustomer('voucher-customer@example.test');
+        $otherUser = $this->createCustomer('voucher-other@example.test');
+        $publicCouponId = $this->createCouponRecord('NEW-PUBLIC');
+        $privateCouponId = $this->createCouponRecord('PRIVATE-FOR-ME', 'private');
+        $otherPrivateCouponId = $this->createCouponRecord('PRIVATE-FOR-OTHER', 'private');
+        $expiredCouponId = $this->createCouponRecord('EXPIRED-PUBLIC', 'public', [
+            'end_date' => now()->subDay(),
+        ]);
+        $exhaustedCouponId = $this->createCouponRecord('EXHAUSTED-PUBLIC', 'public', [
+            'usage_limit' => 1,
+            'used_count' => 1,
+        ]);
+
+        DB::table('coupon_user')->insert([
+            [
+                'coupon_id' => $privateCouponId,
+                'user_id' => $user->id,
+                'assigned_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'coupon_id' => $otherPrivateCouponId,
+                'user_id' => $otherUser->id,
+                'assigned_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+        $user->notify(new CouponAssignedNotification(Coupon::query()->findOrFail($privateCouponId)));
+
+        $this->actingAs($user)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('store-alert-menu', false)
+            ->assertSee('NEW-PUBLIC')
+            ->assertSee('PRIVATE-FOR-ME')
+            ->assertSee(route('coupons.claim', $publicCouponId), false)
+            ->assertDontSee('EXPIRED-PUBLIC')
+            ->assertDontSee('EXHAUSTED-PUBLIC')
+            ->assertDontSee('PRIVATE-FOR-OTHER');
+
+        $this->get(route('account.show'))
+            ->assertOk()
+            ->assertSee('Voucher khuyến mãi hiện có')
+            ->assertSee('NEW-PUBLIC')
+            ->assertSee('PRIVATE-FOR-ME')
+            ->assertDontSee('EXPIRED-PUBLIC')
+            ->assertDontSee('EXHAUSTED-PUBLIC')
+            ->assertDontSee('PRIVATE-FOR-OTHER');
+    }
+
+    public function test_guest_can_find_public_vouchers_from_the_notification_bell(): void
+    {
+        $this->createCouponRecord('GUEST-VOUCHER');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="store-alerts-toggle"', false)
+            ->assertSee('GUEST-VOUCHER')
+            ->assertSee('Đăng nhập để xem thông báo đơn hàng và ưu đãi riêng.')
+            ->assertSee(route('login'), false);
+    }
+
     public function test_customer_can_update_password_with_their_current_password(): void
     {
         $user = $this->createCustomer();
@@ -151,6 +220,31 @@ class AccountControllerTest extends TestCase
             'shipping_address' => 'Địa chỉ thử nghiệm',
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array{start_date?: Carbon, end_date?: Carbon, usage_limit?: int|null, used_count?: int, status?: int}  $overrides
+     */
+    private function createCouponRecord(string $code, string $audience = 'public', array $overrides = []): int
+    {
+        $now = now();
+
+        return DB::table('coupons')->insertGetId([
+            'code' => $code,
+            'discount_type' => 'percentage',
+            'discount_value' => 10,
+            'min_order_value' => 0,
+            'max_discount' => null,
+            'usage_limit' => null,
+            'used_count' => 0,
+            'start_date' => $now->copy()->subDay(),
+            'end_date' => $now->copy()->addDays(7),
+            'status' => 1,
+            'audience' => $audience,
+            'created_at' => $now,
+            'updated_at' => $now,
+            ...$overrides,
         ]);
     }
 }

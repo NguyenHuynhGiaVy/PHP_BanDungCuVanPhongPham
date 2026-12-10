@@ -85,6 +85,12 @@
         </div>
     </section>
 
+    @php
+        $chartLabels = $revenueReport->pluck('label')->values();
+        $chartRevenue = $revenueReport->pluck('revenue')->values();
+        $chartStatuses = $orderStatusCounts->values();
+    @endphp
+
     <div class="row g-4 mb-4">
         <section class="col-12 col-xl-8">
             <div class="admin-panel h-100">
@@ -95,7 +101,12 @@
                     </div>
                 </div>
                 <div class="admin-chart-wrap">
-                    <canvas id="admin-revenue-chart" height="260" aria-label="Biểu đồ doanh thu"></canvas>
+                    <canvas
+                        id="admin-revenue-chart"
+                        height="260"
+                        aria-label="Biểu đồ doanh thu"
+                        data-labels="{{ json_encode($chartLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) }}"
+                        data-revenue="{{ json_encode($chartRevenue, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) }}"></canvas>
                 </div>
             </div>
         </section>
@@ -108,7 +119,11 @@
                     </div>
                 </div>
                 <div class="admin-chart-wrap admin-chart-donut-wrap">
-                    <canvas id="admin-orders-chart" height="220" aria-label="Biểu đồ trạng thái đơn hàng"></canvas>
+                    <canvas
+                        id="admin-orders-chart"
+                        height="220"
+                        aria-label="Biểu đồ trạng thái đơn hàng"
+                        data-values="{{ json_encode($chartStatuses, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) }}"></canvas>
                 </div>
                 <div class="admin-chart-legend">
                     @foreach ($orderStatusCounts as $status => $count)
@@ -241,31 +256,39 @@
         </section>
     </div>
 
-    @php
-        $chartLabels = $revenueReport->pluck('label')->values();
-        $chartRevenue = $revenueReport->pluck('revenue')->values();
-        $chartStatuses = $orderStatusCounts->values();
-    @endphp
-
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const labels = @json($chartLabels);
-            const revenue = @json($chartRevenue);
-            const statusValues = @json($chartStatuses);
             const statusColors = ['#f59e0b', '#38bdf8', '#6366f1', '#22c55e', '#ef4444'];
 
-            const revenueCanvas = document.getElementById('admin-revenue-chart');
-            if (revenueCanvas) {
-                const ctx = revenueCanvas.getContext('2d');
-                const width = revenueCanvas.parentElement.clientWidth;
-                const height = 260;
-                const scale = window.devicePixelRatio || 1;
-                revenueCanvas.width = width * scale;
-                revenueCanvas.height = height * scale;
-                revenueCanvas.style.width = width + 'px';
-                revenueCanvas.style.height = height + 'px';
-                ctx.scale(scale, scale);
+            const prepareCanvas = function (canvas, height) {
+                const width = canvas.clientWidth;
+                if (width === 0) {
+                    return null;
+                }
 
+                const scale = window.devicePixelRatio || 1;
+                canvas.width = Math.round(width * scale);
+                canvas.height = Math.round(height * scale);
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+                return { ctx, width, height };
+            };
+
+            const drawRevenueChart = function () {
+                const canvas = document.getElementById('admin-revenue-chart');
+                if (!canvas) {
+                    return;
+                }
+
+                const chart = prepareCanvas(canvas, 260);
+                if (!chart) {
+                    return;
+                }
+
+                const { ctx, width, height } = chart;
+                const labels = JSON.parse(canvas.dataset.labels);
+                const revenue = JSON.parse(canvas.dataset.revenue);
                 const padding = { top: 20, right: 20, bottom: 38, left: 68 };
                 const chartWidth = width - padding.left - padding.right;
                 const chartHeight = height - padding.top - padding.bottom;
@@ -286,39 +309,52 @@
                     ctx.moveTo(padding.left, y);
                     ctx.lineTo(width - padding.right, y);
                     ctx.stroke();
-                    ctx.fillText(Math.round(value / 1000).toLocaleString('vi-VN') + 'k ₫', padding.left - 8, y);
+                    const tickLabel = maxRevenue >= 1000000
+                        ? (value / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr'
+                        : maxRevenue >= 1000
+                            ? Math.round(value / 1000).toLocaleString('vi-VN') + 'k'
+                            : Math.round(value).toLocaleString('vi-VN');
+                    ctx.fillText(tickLabel + ' ₫', padding.left - 8, y);
                 }
 
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'top';
                 ctx.fillStyle = '#374151';
                 const step = chartWidth / labels.length;
+                const visibleLabelCount = Math.max(1, Math.floor(chartWidth / 56));
+                const labelStep = Math.max(1, Math.ceil(labels.length / visibleLabelCount));
                 labels.forEach((label, index) => {
                     const x = padding.left + step * index + step / 2;
-                    ctx.fillText(label, x, height - 28);
+                    if (index % labelStep === 0 || index === labels.length - 1) {
+                        ctx.fillText(label, x, height - 28);
+                    }
 
                     const barHeight = (revenue[index] / maxRevenue) * chartHeight;
                     const barWidth = Math.min(48, step * 0.48);
                     const barX = x - barWidth / 2;
                     const barY = padding.top + chartHeight - barHeight;
-                    ctx.fillStyle = '#0b5cad';
-                    ctx.beginPath();
-                    ctx.roundRect(barX, barY, barWidth, barHeight, 6);
-                    ctx.fill();
+                    if (barHeight > 0) {
+                        ctx.fillStyle = '#0b5cad';
+                        ctx.beginPath();
+                        ctx.roundRect(barX, barY, barWidth, barHeight, 6);
+                        ctx.fill();
+                    }
                 });
-            }
+            };
 
-            const ordersCanvas = document.getElementById('admin-orders-chart');
-            if (ordersCanvas) {
-                const ctx = ordersCanvas.getContext('2d');
-                const width = ordersCanvas.parentElement.clientWidth;
-                const height = 220;
-                const scale = window.devicePixelRatio || 1;
-                ordersCanvas.width = width * scale;
-                ordersCanvas.height = height * scale;
-                ordersCanvas.style.width = width + 'px';
-                ordersCanvas.style.height = height + 'px';
-                ctx.scale(scale, scale);
+            const drawOrdersChart = function () {
+                const canvas = document.getElementById('admin-orders-chart');
+                if (!canvas) {
+                    return;
+                }
+
+                const chart = prepareCanvas(canvas, 220);
+                if (!chart) {
+                    return;
+                }
+
+                const { ctx, width, height } = chart;
+                const statusValues = JSON.parse(canvas.dataset.values);
 
                 const total = statusValues.reduce((sum, value) => sum + Number(value), 0);
                 if (total === 0) {
@@ -354,7 +390,15 @@
                 ctx.fillStyle = '#6b7280';
                 ctx.font = '12px Be Vietnam Pro, sans-serif';
                 ctx.fillText('đơn hàng', centerX, centerY + 14);
-            }
+            };
+
+            const drawCharts = function () {
+                drawRevenueChart();
+                drawOrdersChart();
+            };
+
+            drawCharts();
+            window.addEventListener('resize', drawCharts);
         });
     </script>
 @endsection

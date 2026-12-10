@@ -95,6 +95,6 @@ class User extends Authenticatable
 
     public function isStaffOrAdmin(): bool
     {
-        return in_array($this->role?->name, ['ADMIN', 'STAFF'], true);
+        return in_array($this->role?->name, ['ADMIN', 'ADMIN_LIMITED', 'STAFF'], true);
     }
 }

@@ -7,6 +7,8 @@ use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PermissionController extends Controller
@@ -18,7 +20,7 @@ class PermissionController extends Controller
             ->get();
 
         $roles = Role::query()
-            ->whereIn('name', ['ADMIN', 'STAFF'])
+            ->whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF'])
             ->with('permissions:id')
             ->get()
             ->keyBy('name');
@@ -27,33 +29,35 @@ class PermissionController extends Controller
             'permissions' => $permissions,
             'roles' => $roles,
             'adminRole' => $roles->get('ADMIN'),
+            'limitedAdminRole' => $roles->get('ADMIN_LIMITED'),
             'staffRole' => $roles->get('STAFF'),
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        $matrix = $request->input('matrix', []);
+        $validated = $request->validate([
+            'matrix' => ['nullable', 'array'],
+            'matrix.*' => ['array'],
+            'matrix.*.*' => ['required', 'integer', 'distinct', Rule::exists('permissions', 'id')],
+        ]);
+        $matrix = $validated['matrix'] ?? [];
 
-        $roles = Role::query()->whereIn('name', ['ADMIN', 'STAFF', 'CUSTOMER'])->get();
-        $allPermissionIds = Permission::pluck('id')->toArray();
+        $roles = Role::query()->whereIn('name', ['ADMIN', 'ADMIN_LIMITED', 'STAFF', 'CUSTOMER'])->get();
+        $allPermissionIds = Permission::query()->pluck('id')->all();
 
-        foreach ($roles as $role) {
-            if ($role->name === 'ADMIN') {
-                // Quản trị viên luôn luôn sở hữu tất cả các quyền
-                $role->permissions()->sync($allPermissionIds);
-            } elseif ($role->name === 'STAFF') {
-                $permissionIds = isset($matrix[$role->id]) && is_array($matrix[$role->id])
-                    ? array_map('intval', array_keys($matrix[$role->id]))
-                    : [];
-
-                $role->permissions()->sync($permissionIds);
-            } else {
-                // Khách hàng không có quyền truy cập chức năng quản trị
-                $role->permissions()->sync([]);
+        DB::transaction(function () use ($roles, $allPermissionIds, $matrix): void {
+            foreach ($roles as $role) {
+                if ($role->name === 'ADMIN') {
+                    $role->permissions()->sync($allPermissionIds);
+                } elseif (in_array($role->name, ['ADMIN_LIMITED', 'STAFF'], true)) {
+                    $role->permissions()->sync(array_map('intval', $matrix[$role->id] ?? []));
+                } else {
+                    $role->permissions()->sync([]);
+                }
             }
-        }
+        });
 
-        return back()->with('status', 'Đã lưu cấu hình phân quyền cho nhân viên thành công!');
+        return back()->with('status', 'Đã lưu cấu hình phân quyền cho các vai trò thành công.');
     }
 }

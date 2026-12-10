@@ -423,9 +423,19 @@
     padding: 1rem 1.15rem 0.75rem;
 }
 
+.admin-chart-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 260px;
+}
+
 .admin-chart-donut-wrap {
     min-height: 220px;
     padding-bottom: 0;
+}
+
+.admin-chart-donut-wrap canvas {
+    height: 220px;
 }
 
 .admin-chart-legend {

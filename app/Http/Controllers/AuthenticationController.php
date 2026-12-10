@@ -32,14 +32,7 @@ class AuthenticationController extends Controller
         $request->session()->regenerate();
 
         $user = $request->user();
-        $isAdministrator = $user->role()->where('name', 'ADMIN')->exists();
-        $isStaff = $user->role()->whereIn('name', ['ADMIN', 'STAFF'])->exists();
-
-        if ($isAdministrator) {
-            return redirect()->route('admin.dashboard');
-        }
-
-        if ($isStaff) {
+        if ($user->isStaffOrAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 

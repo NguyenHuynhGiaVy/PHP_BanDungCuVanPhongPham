@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateAccountRequest;
 use App\Http\Requests\UpdatePasswordRequest;
+use App\Models\Coupon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,6 +16,17 @@ class AccountController extends Controller
     {
         $user = $request->user();
         $notifications = $user->notifications()->latest()->limit(10)->get();
+        $usedCouponIds = $user->coupons()->wherePivotNotNull('used_at')->pluck('coupons.id');
+        $availableCoupons = Coupon::query()
+            ->availableForRedemption()
+            ->where(static fn (Builder $query): Builder => $query
+                ->where('audience', 'public')
+                ->orWhere(static fn (Builder $privateQuery): Builder => $privateQuery
+                    ->where('audience', 'private')
+                    ->whereHas('users', static fn (Builder $userQuery): Builder => $userQuery->whereKey($user->id))))
+            ->whereNotIn('id', $usedCouponIds)
+            ->orderBy('end_date')
+            ->get(['id', 'code', 'discount_type', 'discount_value', 'max_discount', 'min_order_value', 'audience', 'end_date']);
 
         foreach ($notifications as $notification) {
             if ($notification->read_at === null) {
@@ -26,7 +39,12 @@ class AccountController extends Controller
             'recentOrders' => $user->orders()->latest()->limit(5)->get(),
             'addresses' => $user->addresses()->latest()->get(),
             'notifications' => $notifications,
-            'claimedCouponIds' => $user->coupons()->wherePivotNotNull('claimed_at')->pluck('coupons.id')->all(),
+            'availableCoupons' => $availableCoupons,
+            'claimedCouponIds' => $user->coupons()
+                ->wherePivotNotNull('claimed_at')
+                ->wherePivotNull('used_at')
+                ->pluck('coupons.id')
+                ->all(),
         ]);
     }
 

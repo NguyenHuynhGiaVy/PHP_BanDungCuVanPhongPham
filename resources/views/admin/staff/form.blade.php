@@ -39,7 +39,11 @@
                         <option value="">-- Chọn vai trò --</option>
                         @foreach ($roles as $role)
                             <option value="{{ $role->id }}" @selected(old('role_id', $staff->role_id) == $role->id)>
-                                {{ $role->name === 'ADMIN' ? 'Quản trị viên (Toàn quyền)' : 'Nhân viên (Theo phân quyền)' }}
+                                {{ match ($role->name) {
+                                    'ADMIN' => 'Quản trị viên (Toàn quyền)',
+                                    'ADMIN_LIMITED' => 'Quản trị viên giới hạn quyền',
+                                    default => 'Nhân viên (Theo phân quyền)',
+                                } }}
                             </option>
                         @endforeach
                     </select>

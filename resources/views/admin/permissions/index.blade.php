@@ -9,7 +9,7 @@
         <div>
             <span class="admin-eyebrow">HỆ THỐNG & PHÂN QUYỀN</span>
             <h1>Phân quyền</h1>
-            <p>Thiết lập quyền thao tác cho nhân viên.</p>
+            <p>Thiết lập quyền cho quản trị viên giới hạn và nhân viên.</p>
         </div>
     </div>
     @if (session('status'))
@@ -29,12 +29,16 @@
                         <table class="table admin-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th style="width: 60%;" class="ps-3">Phân quyền</th>
-                                    <th style="width: 20%;" class="text-center">
-                                        Quản trị viên
+                                    <th style="width: 46%;" class="ps-3">Phân quyền</th>
+                                    <th style="width: 18%;" class="text-center">
+                                        Admin toàn quyền
                                         <small class="d-block text-secondary fw-normal">(Admin)</small>
                                     </th>
-                                    <th style="width: 20%;" class="text-center">
+                                    <th style="width: 18%;" class="text-center">
+                                        Admin giới hạn
+                                        <small class="d-block text-secondary fw-normal">(Admin limited)</small>
+                                    </th>
+                                    <th style="width: 18%;" class="text-center">
                                         Nhân viên
                                         <small class="d-block text-secondary fw-normal">(Staff)</small>
                                     </th>
@@ -43,6 +47,7 @@
                             <tbody>
                                 @foreach ($permissions as $permission)
                                     @php
+                                        $limitedAdminHasPerm = $limitedAdminRole && $limitedAdminRole->permissions->contains('id', $permission->id);
                                         $staffHasPerm = $staffRole && $staffRole->permissions->contains('id', $permission->id);
                                     @endphp
                                     <tr class="border-bottom">
@@ -56,19 +61,30 @@
                                             </div>
                                         </td>
 
-                                        <!-- Cột Quản trị viên (Admin): Luôn có quyền -->
                                         <td class="text-center py-3">
-                                            <span class="perm-checkbox-admin" title="Quản trị viên luôn có toàn quyền"></span>
+                                            <span class="perm-checkbox-admin" title="Admin toàn quyền luôn có tất cả quyền"></span>
                                         </td>
 
-                                        <!-- Cột Nhân viên (Staff): Checkbox bật/tắt -->
+                                        <td class="text-center py-3">
+                                            @if ($limitedAdminRole)
+                                                <input
+                                                    type="checkbox"
+                                                    class="perm-checkbox"
+                                                    name="matrix[{{ $limitedAdminRole->id }}][]"
+                                                    value="{{ $permission->id }}"
+                                                    @checked($limitedAdminHasPerm)
+                                                    title="Bật/Tắt quyền cho Admin giới hạn"
+                                                >
+                                            @endif
+                                        </td>
+
                                         <td class="text-center py-3">
                                             @if ($staffRole)
                                                 <input
                                                     type="checkbox"
                                                     class="perm-checkbox"
-                                                    name="matrix[{{ $staffRole->id }}][{{ $permission->id }}]"
-                                                    value="1"
+                                                    name="matrix[{{ $staffRole->id }}][]"
+                                                    value="{{ $permission->id }}"
                                                     @checked($staffHasPerm)
                                                     title="Bật/Tắt quyền cho Nhân viên"
                                                 >

@@ -78,6 +78,62 @@
                         </div>
                     @endif
                 </section>
+                <section class="card border-0 shadow-sm rounded-3 p-4 mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                        <i class="bi bi-ticket-perforated-fill fs-5 text-danger"></i>
+                        <h2 class="h5 fw-bold text-dark mb-0">Voucher khuyến mãi hiện có</h2>
+                    </div>
+                    @if ($availableCoupons->isNotEmpty())
+                        <div class="row row-cols-1 row-cols-md-2 g-3">
+                            @foreach ($availableCoupons as $coupon)
+                                @php
+                                    $isCouponClaimed = in_array($coupon->id, $claimedCouponIds, true);
+                                @endphp
+                                <div class="col">
+                                    <div class="border rounded-3 p-3 h-100 d-flex align-items-center justify-content-between gap-3">
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <code class="fw-bold">{{ $coupon->code }}</code>
+                                                @if ($coupon->audience === 'private')
+                                                    <span class="badge bg-primary-subtle text-primary">Dành riêng</span>
+                                                @endif
+                                            </div>
+                                            <strong class="small">
+                                                @if ($coupon->discount_type === 'percentage')
+                                                    Giảm {{ rtrim(rtrim(number_format((float) $coupon->discount_value, 2, '.', ''), '0'), '.') }}%
+                                                @else
+                                                    Giảm {{ number_format((float) $coupon->discount_value, 0, ',', '.') }}đ
+                                                @endif
+                                            </strong>
+                                            <small class="d-block text-secondary">
+                                                @if ((float) $coupon->min_order_value > 0)
+                                                    Đơn tối thiểu {{ number_format((float) $coupon->min_order_value, 0, ',', '.') }}đ
+                                                @else
+                                                    Áp dụng cho mọi đơn hàng
+                                                @endif
+                                                · HSD {{ $coupon->end_date?->format('d/m/Y') }}
+                                            </small>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm flex-shrink-0 claim-coupon-btn {{ $isCouponClaimed ? 'btn-success' : 'btn-outline-danger' }}"
+                                            data-claim-url="{{ route('coupons.claim', $coupon) }}"
+                                            @disabled($isCouponClaimed)>
+                                            <i class="bi {{ $isCouponClaimed ? 'bi-check2' : 'bi-gift' }}" aria-hidden="true"></i>
+                                            {{ $isCouponClaimed ? 'Đã nhận' : 'Nhận mã' }}
+                                        </button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="text-center py-4 text-secondary">
+                            <i class="bi bi-ticket-perforated fs-2 d-block mb-2"></i>
+                            <strong class="d-block text-dark">Chưa có voucher khả dụng</strong>
+                            <small>Voucher mới sẽ xuất hiện tại đây khi được áp dụng.</small>
+                        </div>
+                    @endif
+                </section>
                 <!-- 1. THÔNG TIN CÁ NHÂN -->
                 <section class="card border-0 shadow-sm rounded-3 p-4 mb-4">
                     <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
