@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\BrandSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesCustomerCommerceRecords;
@@ -11,6 +12,33 @@ class HomePageTest extends TestCase
 {
     use CreatesCustomerCommerceRecords;
     use RefreshDatabase;
+
+    public function test_brand_seeder_assigns_local_logo_paths_and_can_be_rerun(): void
+    {
+        DB::table('brands')->insert([
+            'name' => 'Thiên Long',
+            'slug' => 'thien-long',
+            'logo' => null,
+            'status' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $seeder = new BrandSeeder();
+
+        $seeder->run();
+        $seeder->run();
+
+        $this->assertDatabaseHas('brands', [
+            'slug' => 'thien-long',
+            'logo' => 'images/brands/thien-long.png',
+        ]);
+        $this->assertDatabaseHas('brands', [
+            'slug' => 'thien-long',
+            'status' => 0,
+        ]);
+        $this->assertSame(8, DB::table('brands')->count());
+    }
 
     public function test_homepage_displays_active_catalog_products_and_brands(): void
     {

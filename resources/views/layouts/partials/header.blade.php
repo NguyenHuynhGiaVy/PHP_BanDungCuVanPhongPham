@@ -76,7 +76,7 @@
                     <span class="d-none d-xl-block">Đăng nhập</span>
                 </a>
                 @endauth
-                @if (! auth()->check() || ! auth()->user()->isStaffOrAdmin())
+                @if (auth()->check() && ! auth()->user()->isStaffOrAdmin())
                     <div class="dropdown">
                         <button
                             class="store-header-action position-relative border-0 bg-transparent p-0"

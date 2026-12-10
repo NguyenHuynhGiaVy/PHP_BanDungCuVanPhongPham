@@ -58,7 +58,7 @@ class AppServiceProvider extends ServiceProvider
             $claimedHeaderCouponIds = [];
             $unreadNotificationCount = 0;
 
-            if ($user === null || ! $user->isStaffOrAdmin()) {
+            if ($user !== null && ! $user->isStaffOrAdmin()) {
                 $headerCoupons = Coupon::query()
                     ->availableForRedemption()
                     ->where('audience', 'public')
@@ -67,15 +67,13 @@ class AppServiceProvider extends ServiceProvider
                     ->limit(4)
                     ->get(['id', 'code', 'discount_type', 'discount_value', 'min_order_value', 'end_date']);
 
-                if ($user !== null) {
-                    $headerNotifications = $user->notifications()->latest()->limit(5)->get();
-                    $unreadNotificationCount = $user->unreadNotifications()->count();
-                    $claimedHeaderCouponIds = $user->coupons()
-                        ->wherePivotNotNull('claimed_at')
-                        ->wherePivotNull('used_at')
-                        ->pluck('coupons.id')
-                        ->all();
-                }
+                $headerNotifications = $user->notifications()->latest()->limit(5)->get();
+                $unreadNotificationCount = $user->unreadNotifications()->count();
+                $claimedHeaderCouponIds = $user->coupons()
+                    ->wherePivotNotNull('claimed_at')
+                    ->wherePivotNull('used_at')
+                    ->pluck('coupons.id')
+                    ->all();
             }
 
             $newHeaderCouponCount = $headerCoupons

@@ -148,15 +148,14 @@ class AccountControllerTest extends TestCase
             ->assertDontSee('PRIVATE-FOR-OTHER');
     }
 
-    public function test_guest_can_find_public_vouchers_from_the_notification_bell(): void
+    public function test_guest_does_not_see_the_notification_bell_but_can_view_public_vouchers(): void
     {
         $this->createCouponRecord('GUEST-VOUCHER');
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('id="store-alerts-toggle"', false)
+            ->assertDontSee('id="store-alerts-toggle"', false)
             ->assertSee('GUEST-VOUCHER')
-            ->assertSee('Đăng nhập để xem thông báo đơn hàng và ưu đãi riêng.')
             ->assertSee(route('login'), false);
     }
 

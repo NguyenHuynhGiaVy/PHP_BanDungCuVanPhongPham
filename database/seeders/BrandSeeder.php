@@ -24,10 +24,24 @@ class BrandSeeder extends Seeder
         $now = now();
 
         foreach ($brands as $brand) {
+            $slug = Str::slug($brand);
+            $logo = 'images/brands/'.$slug.'.png';
+
+            if (DB::table('brands')->where('slug', $slug)->exists()) {
+                DB::table('brands')
+                    ->where('slug', $slug)
+                    ->update([
+                        'logo' => $logo,
+                        'updated_at' => $now,
+                    ]);
+
+                continue;
+            }
+
             DB::table('brands')->insert([
                 'name' => $brand,
-                'slug' => Str::slug($brand),
-                'logo' => null,
+                'slug' => $slug,
+                'logo' => $logo,
                 'status' => 1,
                 'created_at' => $now,
                 'updated_at' => $now,
